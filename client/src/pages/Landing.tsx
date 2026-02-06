@@ -1,0 +1,157 @@
+import { useEffect } from "react";
+import { useAuth } from "@/hooks/use-auth";
+import { useLocation } from "wouter";
+import { Button } from "@/components/ui/button";
+import { School, ShieldCheck, BarChart3, Users } from "lucide-react";
+import { motion } from "framer-motion";
+
+export default function Landing() {
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated && user) {
+      setLocation("/");
+    }
+  }, [isLoading, isAuthenticated, user, setLocation]);
+
+  if (isLoading) return null;
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col">
+      {/* Navigation */}
+      <nav className="border-b border-border/50 backdrop-blur-md sticky top-0 z-50 bg-background/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <School className="h-8 w-8 text-primary" />
+            <span className="font-display font-bold text-xl tracking-tight">School Insight</span>
+          </div>
+          <a href="/api/login">
+            <Button size="lg" className="font-semibold shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30 transition-all">
+              Sign In
+            </Button>
+          </a>
+        </div>
+      </nav>
+
+      {/* Hero Section */}
+      <main className="flex-1">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-32">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            
+            <motion.div 
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.6 }}
+              className="space-y-8"
+            >
+              <h1 className="font-display font-extrabold text-5xl sm:text-6xl lg:text-7xl leading-tight text-foreground">
+                Building Safer <br/>
+                <span className="text-primary">School Communities</span>
+              </h1>
+              <p className="text-lg sm:text-xl text-muted-foreground leading-relaxed max-w-xl">
+                A comprehensive platform for educators to track incidents, manage interventions, and gain data-driven insights to support student success.
+              </p>
+              
+              <div className="flex flex-col sm:flex-row gap-4">
+                <a href="/api/login">
+                  <Button size="xl" className="w-full sm:w-auto text-lg h-14 px-8 rounded-xl">
+                    Get Started Now
+                  </Button>
+                </a>
+                <Button size="xl" variant="outline" className="w-full sm:w-auto text-lg h-14 px-8 rounded-xl">
+                  Learn More
+                </Button>
+              </div>
+
+              <div className="pt-8 flex items-center gap-4 text-sm text-muted-foreground">
+                <div className="flex -space-x-2">
+                  {[1,2,3].map(i => (
+                    <div key={i} className="h-8 w-8 rounded-full bg-slate-200 border-2 border-background" />
+                  ))}
+                </div>
+                <p>Trusted by district administrators and teachers across California.</p>
+              </div>
+            </motion.div>
+
+            <motion.div 
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.2 }}
+              className="relative"
+            >
+              <div className="absolute inset-0 bg-gradient-to-tr from-primary/20 to-accent/20 rounded-3xl blur-3xl -z-10" />
+              {/* Unsplash abstract school/education image */}
+              <img 
+                src="https://images.unsplash.com/photo-1577896335477-2858506f48db?q=80&w=2070&auto=format&fit=crop"
+                alt="Modern School Architecture" 
+                className="rounded-3xl shadow-2xl border border-white/20 w-full object-cover h-[500px] hover:scale-[1.02] transition-transform duration-500"
+              />
+              
+              {/* Floating UI Card */}
+              <div className="absolute -bottom-6 -left-6 bg-card p-6 rounded-xl shadow-xl border border-border max-w-xs animate-bounce-slow">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="bg-green-100 p-2 rounded-lg text-green-700">
+                    <ShieldCheck className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Status</p>
+                    <p className="font-bold text-foreground">Secure & Compliant</p>
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground">Fully FERPA compliant data storage and role-based access control.</p>
+              </div>
+            </motion.div>
+
+          </div>
+        </div>
+
+        {/* Features Grid */}
+        <div className="bg-muted/30 py-24 border-t border-border">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center max-w-3xl mx-auto mb-16">
+              <h2 className="font-display font-bold text-3xl sm:text-4xl mb-4">Everything you need to support students</h2>
+              <p className="text-muted-foreground text-lg">Streamline your administrative workflow so you can focus on what matters most—student growth.</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              {[
+                { 
+                  icon: BarChart3, 
+                  title: "Data Analytics", 
+                  desc: "Visualize trends in behavior and attendance to make informed district-level decisions." 
+                },
+                { 
+                  icon: ShieldCheck, 
+                  title: "Secure Reporting", 
+                  desc: "Confidential reporting tools that ensure student privacy while keeping staff informed." 
+                },
+                { 
+                  icon: Users, 
+                  title: "Intervention Tracking", 
+                  desc: "Monitor the efficacy of interventions and ensure no student falls through the cracks." 
+                }
+              ].map((feature, i) => (
+                <div key={i} className="bg-card p-8 rounded-2xl border border-border/50 hover:border-primary/20 hover:shadow-lg transition-all duration-300 group">
+                  <div className="bg-primary/5 w-14 h-14 rounded-xl flex items-center justify-center text-primary mb-6 group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-300">
+                    <feature.icon className="h-7 w-7" />
+                  </div>
+                  <h3 className="font-display font-bold text-xl mb-3">{feature.title}</h3>
+                  <p className="text-muted-foreground leading-relaxed">
+                    {feature.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer className="bg-card border-t border-border py-12">
+        <div className="max-w-7xl mx-auto px-4 text-center text-muted-foreground text-sm">
+          <p>&copy; {new Date().getFullYear()} School Insight. All rights reserved.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
