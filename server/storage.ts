@@ -30,6 +30,12 @@ export interface IStorage extends IAuthStorage {
 
   // Analytics
   getAnalytics(): Promise<any>;
+
+  // Aeries Config
+  getAeriesConfig(): Promise<AeriesConfig | undefined>;
+  upsertAeriesConfig(config: InsertAeriesConfig): Promise<AeriesConfig>;
+  updateStudentAeriesId(id: number, aeriesId: string): Promise<void>;
+  updateIncidentAeriesId(id: number, aeriesIncidentId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -181,6 +187,33 @@ export class DatabaseStorage implements IStorage {
       incidentsByGrade: incidentsByGrade.map(i => ({ grade: i.grade, count: Number(i.count) })),
       recentActivity: [] // Placeholder
     };
+  }
+
+  // Aeries Config
+  async getAeriesConfig(): Promise<AeriesConfig | undefined> {
+    const [config] = await db.select().from(aeriesConfig).limit(1);
+    return config;
+  }
+
+  async upsertAeriesConfig(configData: InsertAeriesConfig): Promise<AeriesConfig> {
+    const existing = await this.getAeriesConfig();
+    if (existing) {
+      const [updated] = await db.update(aeriesConfig)
+        .set(configData)
+        .where(eq(aeriesConfig.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [inserted] = await db.insert(aeriesConfig).values(configData).returning();
+    return inserted;
+  }
+
+  async updateStudentAeriesId(id: number, aeriesId: string): Promise<void> {
+    await db.update(students).set({ aeriesId }).where(eq(students.id, id));
+  }
+
+  async updateIncidentAeriesId(id: number, aeriesIncidentId: number): Promise<void> {
+    await db.update(incidents).set({ aeriesIncidentId }).where(eq(incidents.id, id));
   }
 }
 

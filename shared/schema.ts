@@ -21,12 +21,22 @@ export const profiles = pgTable("profiles", {
   title: text("title"),
 });
 
+export const aeriesConfig = pgTable("aeries_config", {
+  id: serial("id").primaryKey(),
+  baseUrl: text("base_url").notNull(),
+  apiKey: text("api_key").notNull(),
+  schoolCode: text("school_code").notNull(),
+  lastSyncAt: timestamp("last_sync_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const students = pgTable("students", {
   id: serial("id").primaryKey(),
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
   studentId: text("student_id").notNull().unique(),
   grade: integer("grade").notNull(),
+  aeriesId: text("aeries_id"), // SIS mapping
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -37,6 +47,7 @@ export const incidents = pgTable("incidents", {
   type: incidentTypeEnum("type").notNull(),
   description: text("description").notNull(),
   location: text("location"),
+  aeriesIncidentId: integer("aeries_incident_id"), // SIS mapping
   occurredAt: timestamp("occurred_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -48,6 +59,7 @@ export const interventions = pgTable("interventions", {
   staffId: varchar("staff_id").notNull(), // Link to users table
   type: interventionTypeEnum("type").notNull(),
   description: text("description").notNull(),
+  aeriesDispositionCode: text("aeries_disposition_code"), // SIS mapping
   occurredAt: timestamp("occurred_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -75,6 +87,7 @@ export const interventionsRelations = relations(interventions, ({ one }) => ({
 }));
 
 // Schemas
+export const insertAeriesConfigSchema = createInsertSchema(aeriesConfig).omit({ id: true, createdAt: true });
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true, createdAt: true });
 export const insertIncidentSchema = createInsertSchema(incidents).omit({ id: true, createdAt: true, reporterId: true }); // reporterId handled by backend
@@ -89,6 +102,8 @@ export type Incident = typeof incidents.$inferSelect;
 export type InsertIncident = z.infer<typeof insertIncidentSchema>;
 export type Intervention = typeof interventions.$inferSelect;
 export type InsertIntervention = z.infer<typeof insertInterventionSchema>;
+export type AeriesConfig = typeof aeriesConfig.$inferSelect;
+export type InsertAeriesConfig = z.infer<typeof insertAeriesConfigSchema>;
 
 // Custom Types for API
 export type IncidentWithStudent = Incident & { student: Student; reporter?: { firstName: string | null; lastName: string | null } };

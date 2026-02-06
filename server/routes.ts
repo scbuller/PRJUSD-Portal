@@ -130,13 +130,87 @@ export async function registerRoutes(
     const profile = await storage.getProfile(userId);
     
     // Only district admin or office should see full analytics?
-    // Spec: "Select district-level staff should have access to all data with specific role based access to data analytics dashboard reports."
     if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
        return res.status(403).json({ message: "Forbidden" });
     }
 
     const stats = await storage.getAnalytics();
     res.json(stats);
+  });
+
+  // --- Aeries Integration ---
+  app.get(api.aeries.getConfig.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin') return res.status(403).json({ message: "Forbidden" });
+
+    const config = await storage.getAeriesConfig();
+    res.json(config || null);
+  });
+
+  app.post(api.aeries.updateConfig.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin') return res.status(403).json({ message: "Forbidden" });
+
+    try {
+      const input = api.aeries.updateConfig.input.parse(req.body);
+      const config = await storage.upsertAeriesConfig(input);
+      res.json(config);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.post(api.aeries.syncStudents.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin') return res.status(403).json({ message: "Forbidden" });
+
+    const config = await storage.getAeriesConfig();
+    if (!config) return res.status(400).json({ message: "Aeries not configured" });
+
+    // Mock Aeries API response for MVP
+    const mockStudents = [
+      { StudentID: "A101", FirstName: "John", LastName: "Doe", Grade: 9 },
+      { StudentID: "A102", FirstName: "Jane", LastName: "Smit", Grade: 10 }
+    ];
+
+    let count = 0;
+    for (const s of mockStudents) {
+      const existing = await storage.getStudents();
+      if (!existing.find(st => st.studentId === s.StudentID)) {
+        await storage.createStudent({
+          firstName: s.FirstName,
+          lastName: s.LastName,
+          studentId: s.StudentID,
+          grade: s.Grade,
+          aeriesId: s.StudentID
+        });
+        count++;
+      }
+    }
+    res.json({ count });
+  });
+
+  app.post(api.aeries.exportIncidents.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin') return res.status(403).json({ message: "Forbidden" });
+
+    const config = await storage.getAeriesConfig();
+    if (!config) return res.status(400).json({ message: "Aeries not configured" });
+
+    const incidents = await storage.getIncidents();
+    const toExport = incidents.filter(i => !i.aeriesIncidentId);
+
+    // Mock Export process
+    for (const incident of toExport) {
+      await storage.updateIncidentAeriesId(incident.id, Math.floor(Math.random() * 10000));
+    }
+
+    res.json({ count: toExport.length });
   });
 
   // Seed Data

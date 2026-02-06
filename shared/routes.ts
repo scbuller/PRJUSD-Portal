@@ -148,6 +148,40 @@ export const api = {
       },
     },
   },
+
+  // Aeries Integration
+  aeries: {
+    getConfig: {
+      method: 'GET' as const,
+      path: '/api/aeries/config' as const,
+      responses: {
+        200: z.custom<typeof aeriesConfig.$inferSelect>(),
+        404: z.null(),
+      },
+    },
+    updateConfig: {
+      method: 'POST' as const,
+      path: '/api/aeries/config' as const,
+      input: insertAeriesConfigSchema,
+      responses: {
+        200: z.custom<typeof aeriesConfig.$inferSelect>(),
+      },
+    },
+    syncStudents: {
+      method: 'POST' as const,
+      path: '/api/aeries/sync/students' as const,
+      responses: {
+        200: z.object({ count: z.number() }),
+      },
+    },
+    exportIncidents: {
+      method: 'POST' as const,
+      path: '/api/aeries/sync/incidents' as const,
+      responses: {
+        200: z.object({ count: z.number() }),
+      },
+    },
+  },
 };
 
 export function buildUrl(path: string, params?: Record<string, string | number>): string {
