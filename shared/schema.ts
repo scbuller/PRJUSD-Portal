@@ -34,7 +34,7 @@ export const adminActionEnum = pgEnum('admin_action', [
 export const genderEnum = pgEnum('student_gender', ['male', 'female', 'non_binary', 'not_specified']);
 export const ethnicityEnum = pgEnum('student_ethnicity', [
   'hispanic_latino', 'american_indian', 'asian', 'black_african_american',
-  'pacific_islander', 'white', 'two_or_more', 'not_specified'
+  'pacific_islander', 'white', 'two_or_more', 'decline_to_state', 'not_specified'
 ]);
 
 // Consequence tracking status
