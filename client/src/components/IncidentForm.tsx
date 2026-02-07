@@ -105,7 +105,7 @@ export function IncidentForm() {
     <div className="bg-card border border-border rounded-xl p-6 md:p-8 shadow-sm">
       <div className="mb-6">
         <h2 className="text-xl font-bold font-display">Office Discipline Referral</h2>
-        <p className="text-sm text-muted-foreground">Complete the referral form using the SWIS-standard fields below.</p>
+        <p className="text-sm text-muted-foreground">Complete the referral form using the ODR-standard fields below.</p>
       </div>
 
       <Form {...form}>

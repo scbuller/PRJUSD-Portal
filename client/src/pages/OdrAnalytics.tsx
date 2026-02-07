@@ -87,7 +87,7 @@ interface Filters {
   grade: string;
 }
 
-export default function SwisAnalytics() {
+export default function OdrAnalytics() {
   const { data: profile, isLoading: loadingProfile } = useProfile();
   const [filters, setFilters] = useState<Filters>({
     dateFrom: "",
@@ -111,10 +111,10 @@ export default function SwisAnalytics() {
     return qs ? `?${qs}` : "";
   };
 
-  const { data: swisData, isLoading: loadingSwis } = useQuery({
-    queryKey: [api.swis.analytics.path, activeFilters],
+  const { data: odrData, isLoading: loadingOdr } = useQuery({
+    queryKey: [api.odr.analytics.path, activeFilters],
     queryFn: async () => {
-      const url = api.swis.analytics.path + buildQueryString(activeFilters);
+      const url = api.odr.analytics.path + buildQueryString(activeFilters);
       const res = await fetch(url, { credentials: "include" });
       if (!res.ok) return null;
       return res.json();
@@ -123,9 +123,9 @@ export default function SwisAnalytics() {
   });
 
   const { data: equityData, isLoading: loadingEquity } = useQuery({
-    queryKey: [api.swis.equity.path, activeFilters],
+    queryKey: [api.odr.equity.path, activeFilters],
     queryFn: async () => {
-      const url = api.swis.equity.path + buildQueryString(activeFilters);
+      const url = api.odr.equity.path + buildQueryString(activeFilters);
       const res = await fetch(url, { credentials: "include" });
       if (!res.ok) return null;
       return res.json();
@@ -156,7 +156,7 @@ export default function SwisAnalytics() {
 
   const hasActiveFilters = Object.values(activeFilters).some(v => v !== "");
 
-  const handleExport = (type: 'swis' | 'equity', format: 'csv' | 'pdf') => {
+  const handleExport = (type: 'odr' | 'equity', format: 'csv' | 'pdf') => {
     const qs = buildQueryString(activeFilters);
     const url = `/api/export/${type}/${format}${qs}`;
     window.open(url, '_blank');
@@ -181,7 +181,7 @@ export default function SwisAnalytics() {
             <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
             <h2 className="text-xl font-display font-bold mb-2">Access Restricted</h2>
             <p className="text-muted-foreground">
-              SWIS Analytics is available to office staff and district administrators.
+              ODR Analytics is available to office staff and district administrators.
             </p>
           </Card>
         </div>
@@ -202,16 +202,16 @@ export default function SwisAnalytics() {
             </p>
           </div>
           <div className="flex gap-2 flex-wrap">
-            <Button variant="outline" size="sm" onClick={() => handleExport('swis', 'csv')} data-testid="button-export-swis-csv">
+            <Button variant="outline" size="sm" onClick={() => handleExport('odr', 'csv')} data-testid="button-export-odr-csv">
               <FileSpreadsheet className="h-4 w-4 mr-1.5" /> Export CSV
             </Button>
-            <Button variant="outline" size="sm" onClick={() => handleExport('swis', 'pdf')} data-testid="button-export-swis-pdf">
+            <Button variant="outline" size="sm" onClick={() => handleExport('odr', 'pdf')} data-testid="button-export-odr-pdf">
               <FileText className="h-4 w-4 mr-1.5" /> Export PDF
             </Button>
           </div>
         </div>
 
-        {swisData && (
+        {odrData && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card className="p-4">
               <div className="flex items-center gap-3">
@@ -219,7 +219,7 @@ export default function SwisAnalytics() {
                   <AlertTriangle className="h-5 w-5 text-primary" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold" data-testid="text-total-referrals">{swisData.totalReferrals}</p>
+                  <p className="text-2xl font-bold" data-testid="text-total-referrals">{odrData.totalReferrals}</p>
                   <p className="text-sm text-muted-foreground">Total Referrals</p>
                 </div>
               </div>
@@ -230,7 +230,7 @@ export default function SwisAnalytics() {
                   <TrendingUp className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{swisData.avgPerSchoolDay}</p>
+                  <p className="text-2xl font-bold">{odrData.avgPerSchoolDay}</p>
                   <p className="text-sm text-muted-foreground">Avg per School Day</p>
                 </div>
               </div>
@@ -241,7 +241,7 @@ export default function SwisAnalytics() {
                   <Users className="h-5 w-5 text-green-600 dark:text-green-400" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{swisData.topStudents?.length || 0}</p>
+                  <p className="text-2xl font-bold">{odrData.topStudents?.length || 0}</p>
                   <p className="text-sm text-muted-foreground">Students with Referrals</p>
                 </div>
               </div>
@@ -372,17 +372,17 @@ export default function SwisAnalytics() {
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6">
-            {loadingSwis ? <ChartSkeleton /> : swisData && (
+            {loadingOdr ? <ChartSkeleton /> : odrData && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <ChartCard title="Referrals by Problem Behavior" icon={<AlertTriangle className="h-4 w-4" />}>
                   <ResponsiveContainer width="100%" height={280}>
-                    <BarChart data={swisData.byBehavior} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+                    <BarChart data={odrData.byBehavior} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                       <XAxis dataKey="type" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} tickFormatter={formatLabel} />
                       <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                       <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "hsl(var(--muted)/0.3)" }} />
                       <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                        {swisData.byBehavior.map((_: any, i: number) => (
+                        {odrData.byBehavior.map((_: any, i: number) => (
                           <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
                         ))}
                       </Bar>
@@ -392,7 +392,7 @@ export default function SwisAnalytics() {
 
                 <ChartCard title="Referral Trend (Monthly)" icon={<TrendingUp className="h-4 w-4" />}>
                   <ResponsiveContainer width="100%" height={280}>
-                    <LineChart data={swisData.byMonth} margin={{ top: 0, right: 10, left: -20, bottom: 0 }}>
+                    <LineChart data={odrData.byMonth} margin={{ top: 0, right: 10, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                       <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                       <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
@@ -404,7 +404,7 @@ export default function SwisAnalytics() {
 
                 <ChartCard title="Referrals by Possible Motivation" icon={<BarChart3 className="h-4 w-4" />}>
                   <ResponsiveContainer width="100%" height={280}>
-                    <BarChart data={swisData.byMotivation} layout="vertical" margin={{ top: 0, right: 10, left: 20, bottom: 0 }}>
+                    <BarChart data={odrData.byMotivation} layout="vertical" margin={{ top: 0, right: 10, left: 20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                       <XAxis type="number" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                       <YAxis dataKey="motivation" type="category" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={120} tickFormatter={formatLabel} />
@@ -416,13 +416,13 @@ export default function SwisAnalytics() {
 
                 <ChartCard title="Referrals by Day of Week" icon={<Calendar className="h-4 w-4" />}>
                   <ResponsiveContainer width="100%" height={280}>
-                    <BarChart data={swisData.byDayOfWeek.sort((a: any, b: any) => a.dayOfWeek - b.dayOfWeek)} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+                    <BarChart data={odrData.byDayOfWeek.sort((a: any, b: any) => a.dayOfWeek - b.dayOfWeek)} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                       <XAxis dataKey="dayName" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                       <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                       <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "hsl(var(--muted)/0.3)" }} />
                       <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                        {swisData.byDayOfWeek.map((_: any, i: number) => (
+                        {odrData.byDayOfWeek.map((_: any, i: number) => (
                           <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
                         ))}
                       </Bar>
@@ -434,17 +434,17 @@ export default function SwisAnalytics() {
           </TabsContent>
 
           <TabsContent value="location" className="space-y-6">
-            {loadingSwis ? <ChartSkeleton /> : swisData && (
+            {loadingOdr ? <ChartSkeleton /> : odrData && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <ChartCard title="Referrals by Location" icon={<MapPin className="h-4 w-4" />}>
                   <ResponsiveContainer width="100%" height={350}>
-                    <BarChart data={swisData.byLocation} layout="vertical" margin={{ top: 0, right: 10, left: 20, bottom: 0 }}>
+                    <BarChart data={odrData.byLocation} layout="vertical" margin={{ top: 0, right: 10, left: 20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                       <XAxis type="number" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                       <YAxis dataKey="location" type="category" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={100} tickFormatter={formatLabel} />
                       <Tooltip contentStyle={TOOLTIP_STYLE} />
                       <Bar dataKey="count" radius={[0, 4, 4, 0]} barSize={24}>
-                        {swisData.byLocation.map((_: any, i: number) => (
+                        {odrData.byLocation.map((_: any, i: number) => (
                           <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
                         ))}
                       </Bar>
@@ -463,12 +463,12 @@ export default function SwisAnalytics() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {swisData.byLocation.map((item: any) => (
+                      {odrData.byLocation.map((item: any) => (
                         <TableRow key={item.location}>
                           <TableCell className="font-medium">{formatLabel(item.location)}</TableCell>
                           <TableCell className="text-right">{item.count}</TableCell>
                           <TableCell className="text-right">
-                            {swisData.totalReferrals > 0 ? Math.round((item.count / swisData.totalReferrals) * 100) : 0}%
+                            {odrData.totalReferrals > 0 ? Math.round((item.count / odrData.totalReferrals) * 100) : 0}%
                           </TableCell>
                         </TableRow>
                       ))}
@@ -480,11 +480,11 @@ export default function SwisAnalytics() {
           </TabsContent>
 
           <TabsContent value="time" className="space-y-6">
-            {loadingSwis ? <ChartSkeleton /> : swisData && (
+            {loadingOdr ? <ChartSkeleton /> : odrData && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <ChartCard title="Referrals by Time of Day" icon={<Clock className="h-4 w-4" />}>
                   <ResponsiveContainer width="100%" height={300}>
-                    <BarChart data={swisData.byTimeOfDay} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+                    <BarChart data={odrData.byTimeOfDay} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                       <XAxis dataKey="timeOfDay" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} tickFormatter={formatLabel} />
                       <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
@@ -496,7 +496,7 @@ export default function SwisAnalytics() {
 
                 <ChartCard title="Referrals by Day of Week" icon={<Calendar className="h-4 w-4" />}>
                   <ResponsiveContainer width="100%" height={300}>
-                    <BarChart data={swisData.byDayOfWeek.sort((a: any, b: any) => a.dayOfWeek - b.dayOfWeek)} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+                    <BarChart data={odrData.byDayOfWeek.sort((a: any, b: any) => a.dayOfWeek - b.dayOfWeek)} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                       <XAxis dataKey="dayName" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                       <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
@@ -516,7 +516,7 @@ export default function SwisAnalytics() {
           </TabsContent>
 
           <TabsContent value="students" className="space-y-6">
-            {loadingSwis ? <ChartSkeleton /> : swisData && (
+            {loadingOdr ? <ChartSkeleton /> : odrData && (
               <Card className="p-6">
                 <div className="flex items-center gap-2 mb-4">
                   <Users className="h-5 w-5 text-muted-foreground" />
@@ -535,7 +535,7 @@ export default function SwisAnalytics() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {swisData.topStudents.map((student: any, i: number) => (
+                    {odrData.topStudents.map((student: any, i: number) => (
                       <TableRow key={student.studentId} data-testid={`row-student-${student.studentId}`}>
                         <TableCell>
                           <Badge variant={i < 3 ? "default" : "secondary"}>
@@ -549,7 +549,7 @@ export default function SwisAnalytics() {
                         <TableCell className="text-right font-bold">{student.count}</TableCell>
                       </TableRow>
                     ))}
-                    {swisData.topStudents.length === 0 && (
+                    {odrData.topStudents.length === 0 && (
                       <TableRow>
                         <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
                           No referral data available for the selected filters.

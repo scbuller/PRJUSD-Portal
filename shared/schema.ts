@@ -16,7 +16,7 @@ export const interventionTypeEnum = pgEnum('intervention_type', ['counseling', '
 // PBIS referral level classification
 export const referralLevelEnum = pgEnum('referral_level', ['minor', 'major']);
 
-// SWIS-inspired enums
+// ODR-related enums
 export const incidentLocationEnum = pgEnum('incident_location', [
   'classroom', 'hallway', 'cafeteria', 'playground', 'bus', 'restroom',
   'gym', 'parking_lot', 'office', 'library', 'auditorium', 'other'
@@ -419,7 +419,20 @@ export const eventCheckinsRelations = relations(eventCheckins, ({ one }) => ({
   student: one(students, { fields: [eventCheckins.studentId], references: [students.id] }),
 }));
 
+// Module deployment configuration
+export const moduleConfig = pgTable("module_config", {
+  id: serial("id").primaryKey(),
+  moduleKey: text("module_key").notNull().unique(),
+  moduleName: text("module_name").notNull(),
+  description: text("description"),
+  enabled: boolean("enabled").default(true).notNull(),
+  visibleToRoles: text("visible_to_roles").array(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: varchar("updated_by"),
+});
+
 // Schemas
+export const insertModuleConfigSchema = createInsertSchema(moduleConfig).omit({ id: true, updatedAt: true });
 export const insertAeriesConfigSchema = createInsertSchema(aeriesConfig).omit({ id: true, createdAt: true });
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true, createdAt: true });
@@ -475,6 +488,8 @@ export type Event = typeof events.$inferSelect;
 export type InsertEvent = z.infer<typeof insertEventSchema>;
 export type EventCheckin = typeof eventCheckins.$inferSelect;
 export type InsertEventCheckin = z.infer<typeof insertEventCheckinSchema>;
+export type ModuleConfig = typeof moduleConfig.$inferSelect;
+export type InsertModuleConfig = z.infer<typeof insertModuleConfigSchema>;
 
 // Custom Types for API
 export type IncidentWithStudent = Incident & { student: Student; reporter?: { firstName: string | null; lastName: string | null } };

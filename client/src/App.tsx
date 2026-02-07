@@ -13,7 +13,7 @@ import NewIncident from "@/pages/NewIncident";
 import IncidentsList from "@/pages/IncidentsList";
 import StudentsList from "@/pages/StudentsList";
 import AeriesIntegration from "@/pages/AeriesIntegration";
-import SwisAnalytics from "@/pages/SwisAnalytics";
+import OdrAnalytics from "@/pages/OdrAnalytics";
 import StudentProfile from "@/pages/StudentProfile";
 import PositiveBehaviors from "@/pages/PositiveBehaviors";
 import CicoTracking from "@/pages/CicoTracking";
@@ -25,6 +25,7 @@ import SelCheckins from "@/pages/SelCheckins";
 import Announcements from "@/pages/Announcements";
 import EventCheckin from "@/pages/EventCheckin";
 import NoContact from "@/pages/NoContact";
+import SettingsPage from "@/pages/Settings";
 import NotFound from "@/pages/NotFound";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -79,7 +80,7 @@ function Router() {
         <ProtectedRoute component={AtRiskAlerts} />
       </Route>
       <Route path="/analytics">
-        <ProtectedRoute component={SwisAnalytics} />
+        <ProtectedRoute component={OdrAnalytics} />
       </Route>
       <Route path="/attendance">
         <ProtectedRoute component={Attendance} />
@@ -104,6 +105,9 @@ function Router() {
       </Route>
       <Route path="/aeries">
         <ProtectedRoute component={AeriesIntegration} />
+      </Route>
+      <Route path="/settings/:tab?">
+        <ProtectedRoute component={SettingsPage} />
       </Route>
 
       {/* Fallback */}

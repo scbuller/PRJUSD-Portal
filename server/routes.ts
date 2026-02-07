@@ -166,8 +166,8 @@ export async function registerRoutes(
     res.json(stats);
   });
 
-  // --- SWIS Analytics ---
-  app.get(api.swis.analytics.path, requireAuth, async (req: any, res) => {
+  // --- ODR Analytics ---
+  app.get(api.odr.analytics.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
     if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
@@ -183,11 +183,11 @@ export async function registerRoutes(
     if (req.query.motivation) filters.motivation = req.query.motivation;
     if (req.query.timeOfDay) filters.timeOfDay = req.query.timeOfDay;
 
-    const data = await storage.getSwisAnalytics(filters);
+    const data = await storage.getOdrAnalytics(filters);
     res.json(data);
   });
 
-  app.get(api.swis.equity.path, requireAuth, async (req: any, res) => {
+  app.get(api.odr.equity.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
     if (profile?.role !== 'district_admin') {
@@ -204,8 +204,8 @@ export async function registerRoutes(
     res.json(data);
   });
 
-  // --- Export: SWIS Analytics CSV ---
-  app.get('/api/export/swis/csv', requireAuth, async (req: any, res) => {
+  // --- Export: ODR Analytics CSV ---
+  app.get('/api/export/odr/csv', requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
     if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
@@ -220,10 +220,10 @@ export async function registerRoutes(
     if (req.query.type) filters.type = req.query.type;
     if (req.query.motivation) filters.motivation = req.query.motivation;
 
-    const data = await storage.getSwisAnalytics(filters);
+    const data = await storage.getOdrAnalytics(filters);
     const sections: string[] = [];
 
-    sections.push(`PRJUSD Portal - SWIS Report Export`);
+    sections.push(`PRJUSD Portal - ODR Report Export`);
     sections.push(`Generated: ${new Date().toLocaleDateString()}`);
     sections.push(``);
 
@@ -267,7 +267,7 @@ export async function registerRoutes(
 
     const csv = sections.join('\n');
     res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', `attachment; filename="swis_report_${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader('Content-Disposition', `attachment; filename="odr_report_${new Date().toISOString().slice(0, 10)}.csv"`);
     res.send(csv);
   });
 
@@ -316,8 +316,8 @@ export async function registerRoutes(
     res.send(csv);
   });
 
-  // --- Export: SWIS Report PDF ---
-  app.get('/api/export/swis/pdf', requireAuth, async (req: any, res) => {
+  // --- Export: ODR Report PDF ---
+  app.get('/api/export/odr/pdf', requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
     if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
@@ -332,15 +332,15 @@ export async function registerRoutes(
     if (req.query.type) filters.type = req.query.type;
     if (req.query.motivation) filters.motivation = req.query.motivation;
 
-    const data = await storage.getSwisAnalytics(filters);
+    const data = await storage.getOdrAnalytics(filters);
 
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="swis_report_${new Date().toISOString().slice(0, 10)}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="odr_report_${new Date().toISOString().slice(0, 10)}.pdf"`);
 
     const doc = new PDFDocument({ size: 'LETTER', margin: 50 });
     doc.pipe(res);
 
-    doc.fontSize(20).text('SWIS Report', { align: 'center' });
+    doc.fontSize(20).text('ODR Report', { align: 'center' });
     doc.fontSize(10).text(`Generated: ${new Date().toLocaleDateString()}`, { align: 'center' });
     doc.moveDown();
 
@@ -940,6 +940,62 @@ export async function registerRoutes(
     }
   });
 
+  // --- Staff / Profiles Management ---
+  app.get(api.staff.list.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+    const allProfiles = await storage.getAllProfiles();
+    res.json(allProfiles);
+  });
+
+  app.patch(api.staff.updateRole.path, requireAuth, async (req: any, res) => {
+    const currentUserId = req.user.claims.sub;
+    const profile = await storage.getProfile(currentUserId);
+    if (profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Only district admins can change roles" });
+    }
+    try {
+      const input = api.staff.updateRole.input.parse(req.body);
+      const updated = await storage.updateProfileRole(req.params.userId, input.role);
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  // --- Module Config ---
+  app.get(api.modules.list.path, requireAuth, async (req: any, res) => {
+    const configs = await storage.getModuleConfigs();
+    res.json(configs);
+  });
+
+  app.put(api.modules.upsert.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Only district admins can manage modules" });
+    }
+    try {
+      const input = api.modules.upsert.input.parse(req.body);
+      const result = await storage.upsertModuleConfig({
+        moduleKey: req.params.moduleKey,
+        moduleName: input.moduleName,
+        description: input.description,
+        enabled: input.enabled,
+        visibleToRoles: input.visibleToRoles,
+        updatedBy: userId,
+      });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
   // Seed Data
   await seedDatabase();
 
@@ -949,7 +1005,7 @@ export async function registerRoutes(
 async function seedDatabase() {
   const existingStudents = await storage.getStudents();
   if (existingStudents.length === 0) {
-    console.log("Seeding database with SWIS demo data...");
+    console.log("Seeding database with ODR demo data...");
     
     const s1 = await storage.createStudent({ firstName: "Alice", lastName: "Smith", studentId: "S1001", grade: 9, gender: "female", ethnicity: "not_specified", hispanicLatino: false, raceCodes: ["700"], raceMissing: false, iepStatus: false, elStatus: false });
     const s2 = await storage.createStudent({ firstName: "Bob", lastName: "Jones", studentId: "S1002", grade: 10, gender: "male", ethnicity: "not_specified", hispanicLatino: false, raceCodes: ["600"], raceMissing: false, iepStatus: false, elStatus: false });
@@ -960,7 +1016,7 @@ async function seedDatabase() {
     const s7 = await storage.createStudent({ firstName: "George", lastName: "Williams", studentId: "S1007", grade: 8, gender: "male", ethnicity: "not_specified", hispanicLatino: false, raceCodes: ["700"], raceMissing: false, iepStatus: false, elStatus: false });
     const s8 = await storage.createStudent({ firstName: "Hannah", lastName: "Nguyen", studentId: "S1008", grade: 12, gender: "female", ethnicity: "not_specified", hispanicLatino: false, raceCodes: ["204"], raceMissing: false, iepStatus: false, elStatus: false });
 
-    // Seed incidents with SWIS-standard fields for demo analytics
+    // Seed incidents with ODR-standard fields for demo analytics
     const demoReporterId = "demo-seed";
     const incidentData = [
       { studentId: s1.id, type: "behavioral" as const, referralLevel: "minor" as const, location: "classroom" as const, motivation: "avoid_task" as const, adminAction: "conference_with_student" as const, timeOfDay: "morning", description: "Disruptive behavior during math class", preReferralActions: "Verbal warning / redirect, Proximity / seating change", occurredAt: new Date("2026-01-06T09:30:00") },
@@ -1051,6 +1107,6 @@ async function seedDatabase() {
       await storage.createCicoDailyReport(data);
     }
 
-    console.log("SWIS demo seeding complete: 8 students, 18 incidents, 15 positive behaviors, 2 CICO plans.");
+    console.log("ODR demo seeding complete: 8 students, 18 incidents, 15 positive behaviors, 2 CICO plans.");
   }
 }

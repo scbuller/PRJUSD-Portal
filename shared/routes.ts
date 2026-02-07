@@ -36,6 +36,7 @@ import {
   announcements,
   events,
   eventCheckins,
+  moduleConfig,
   incidentTypeEnum,
   interventionTypeEnum,
   pbisExpectationEnum,
@@ -200,11 +201,11 @@ export const api = {
     },
   },
 
-  // SWIS Analytics
-  swis: {
+  // ODR Analytics
+  odr: {
     analytics: {
       method: 'GET' as const,
-      path: '/api/analytics/swis' as const,
+      path: '/api/analytics/odr' as const,
       responses: {
         200: z.object({
           byBehavior: z.array(z.object({ type: z.string(), count: z.number() })),
@@ -580,6 +581,49 @@ export const api = {
       path: '/api/aeries/sync/incidents' as const,
       responses: {
         200: z.object({ count: z.number() }),
+      },
+    },
+  },
+
+  staff: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/staff' as const,
+      responses: {
+        200: z.array(z.any()),
+      },
+    },
+    updateRole: {
+      method: 'PATCH' as const,
+      path: '/api/staff/:userId/role' as const,
+      input: z.object({
+        role: z.enum(['teacher', 'office', 'district_admin']),
+      }),
+      responses: {
+        200: z.custom<typeof profiles.$inferSelect>(),
+      },
+    },
+  },
+
+  modules: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/modules' as const,
+      responses: {
+        200: z.array(z.custom<typeof moduleConfig.$inferSelect>()),
+      },
+    },
+    upsert: {
+      method: 'PUT' as const,
+      path: '/api/modules/:moduleKey' as const,
+      input: z.object({
+        moduleName: z.string(),
+        description: z.string().optional(),
+        enabled: z.boolean(),
+        visibleToRoles: z.array(z.string()).optional(),
+      }),
+      responses: {
+        200: z.custom<typeof moduleConfig.$inferSelect>(),
       },
     },
   },

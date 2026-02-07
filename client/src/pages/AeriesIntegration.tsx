@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 
-export default function AeriesIntegration() {
+export default function AeriesIntegration({ embedded }: { embedded?: boolean } = {}) {
   const { user } = useAuth();
   const { data: profile } = useProfile();
   const { toast } = useToast();
@@ -110,21 +110,23 @@ export default function AeriesIntegration() {
 
   const { isLoading: loadingProfile } = useProfile();
 
+  const Wrapper = embedded ? ({ children }: { children: React.ReactNode }) => <>{children}</> : Layout;
+
   if (loadingProfile || loadingConfig) {
     return (
-      <Layout>
+      <Wrapper>
         <div className="space-y-6">
           <Skeleton className="h-10 w-64" />
           <Skeleton className="h-48 w-full rounded-xl" />
           <Skeleton className="h-48 w-full rounded-xl" />
         </div>
-      </Layout>
+      </Wrapper>
     );
   }
 
-  if (profile?.role !== "district_admin") {
+  if (!embedded && profile?.role !== "district_admin") {
     return (
-      <Layout>
+      <Wrapper>
         <div className="flex items-center justify-center min-h-[60vh]">
           <Card className="p-8 text-center max-w-md">
             <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -134,15 +136,16 @@ export default function AeriesIntegration() {
             </p>
           </Card>
         </div>
-      </Layout>
+      </Wrapper>
     );
   }
 
   const isConfigured = !!config;
 
   return (
-    <Layout>
+    <Wrapper>
       <div className="space-y-8 max-w-4xl">
+        {!embedded && (
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground" data-testid="text-page-title">
             Aeries SIS Integration
@@ -151,6 +154,7 @@ export default function AeriesIntegration() {
             Connect to your Aeries Student Information System to import students and export discipline records.
           </p>
         </div>
+        )}
 
         <div className="flex items-center gap-3">
           <Badge variant={isConfigured ? "default" : "secondary"} data-testid="badge-connection-status">
@@ -310,6 +314,6 @@ export default function AeriesIntegration() {
           </div>
         </Card>
       </div>
-    </Layout>
+    </Wrapper>
   );
 }

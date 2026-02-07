@@ -57,7 +57,7 @@ const RACE_GROUPS = [
   { label: 'White', codes: [{ code: '700', label: 'White' }] },
 ];
 
-export default function StudentsList() {
+export default function StudentsList({ embedded }: { embedded?: boolean } = {}) {
   const { data: students, isLoading } = useStudents();
   const createStudent = useCreateStudent();
   const [search, setSearch] = useState("");
@@ -138,14 +138,18 @@ export default function StudentsList() {
     student.studentId.includes(search)
   );
 
+  const Wrapper = embedded ? ({ children }: { children: React.ReactNode }) => <>{children}</> : Layout;
+
   return (
-    <Layout>
+    <Wrapper>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
+          {!embedded && (
           <div>
             <h1 className="text-2xl font-display font-bold">Student Directory</h1>
             <p className="text-muted-foreground">View and manage student records.</p>
           </div>
+          )}
           <Button onClick={() => setDialogOpen(true)} data-testid="button-add-student">
             <Plus className="h-4 w-4 mr-2" />
             Add Student
@@ -353,6 +357,6 @@ export default function StudentsList() {
           </Table>
         </div>
       </div>
-    </Layout>
+    </Wrapper>
   );
 }

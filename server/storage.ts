@@ -4,7 +4,7 @@ import {
   users, profiles, students, incidents, interventions, aeriesConfig, positiveBehaviors,
   cicoPlans, cicoDailyReports,
   hallPasses, noContactPairs, noContactAlerts, rewardsCatalog, rewardsRedemptions,
-  selCheckins, attendanceRecords, announcements, events, eventCheckins,
+  selCheckins, attendanceRecords, announcements, events, eventCheckins, moduleConfig,
   getCalpadsFederalRaceCategory,
   type User, type UpsertUser, type Profile, type InsertProfile,
   type Student, type InsertStudent, type Incident, type InsertIncident,
@@ -21,12 +21,13 @@ import {
   type AttendanceRecord, type InsertAttendanceRecord,
   type Announcement, type InsertAnnouncement,
   type Event, type InsertEvent,
-  type EventCheckin, type InsertEventCheckin
+  type EventCheckin, type InsertEventCheckin,
+  type ModuleConfig, type InsertModuleConfig
 } from "@shared/schema";
 import { eq, desc, and, or, count, sql, gte, lte, sum } from "drizzle-orm";
 import { IAuthStorage } from "./replit_integrations/auth/storage";
 
-export interface SwisFilters {
+export interface OdrFilters {
   dateFrom?: string;
   dateTo?: string;
   grade?: number;
@@ -36,7 +37,7 @@ export interface SwisFilters {
   timeOfDay?: string;
 }
 
-export interface SwisAnalyticsResult {
+export interface OdrAnalyticsResult {
   byBehavior: { type: string; count: number }[];
   byLocation: { location: string; count: number }[];
   byTimeOfDay: { timeOfDay: string; count: number }[];
@@ -87,9 +88,9 @@ export interface IStorage extends IAuthStorage {
 
   // Analytics
   getAnalytics(): Promise<any>;
-  getSwisAnalytics(filters?: SwisFilters): Promise<SwisAnalyticsResult>;
-  getEquityReport(filters?: SwisFilters): Promise<EquityReportResult>;
-  getHeatmapData(filters?: SwisFilters): Promise<{ location: string; timeOfDay: string; count: number }[]>;
+  getOdrAnalytics(filters?: OdrFilters): Promise<OdrAnalyticsResult>;
+  getEquityReport(filters?: OdrFilters): Promise<EquityReportResult>;
+  getHeatmapData(filters?: OdrFilters): Promise<{ location: string; timeOfDay: string; count: number }[]>;
 
   // Positive Behaviors
   getPositiveBehaviors(filters?: { studentId?: number }): Promise<(PositiveBehavior & { student: Student })[]>;
@@ -177,6 +178,14 @@ export interface IStorage extends IAuthStorage {
   // Event Check-Ins
   getEventCheckins(eventId: number): Promise<(EventCheckin & { student: Student })[]>;
   createEventCheckin(checkin: InsertEventCheckin & { checkedInBy: string }): Promise<EventCheckin>;
+
+  // Staff / Profiles Management
+  getAllProfiles(): Promise<(Profile & { user: User })[]>;
+  updateProfileRole(userId: string, role: string): Promise<Profile>;
+
+  // Module Config
+  getModuleConfigs(): Promise<ModuleConfig[]>;
+  upsertModuleConfig(config: InsertModuleConfig): Promise<ModuleConfig>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -343,8 +352,8 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  // SWIS Analytics
-  async getSwisAnalytics(filters?: SwisFilters): Promise<SwisAnalyticsResult> {
+  // ODR Analytics
+  async getOdrAnalytics(filters?: OdrFilters): Promise<OdrAnalyticsResult> {
     const conditions = [];
     if (filters?.dateFrom) conditions.push(gte(incidents.occurredAt, new Date(filters.dateFrom)));
     if (filters?.dateTo) conditions.push(lte(incidents.occurredAt, new Date(filters.dateTo)));
@@ -451,7 +460,7 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getEquityReport(filters?: SwisFilters): Promise<EquityReportResult> {
+  async getEquityReport(filters?: OdrFilters): Promise<EquityReportResult> {
     const conditions = [];
     if (filters?.dateFrom) conditions.push(gte(incidents.occurredAt, new Date(filters.dateFrom)));
     if (filters?.dateTo) conditions.push(lte(incidents.occurredAt, new Date(filters.dateTo)));
@@ -575,7 +584,7 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getHeatmapData(filters?: SwisFilters): Promise<{ location: string; timeOfDay: string; count: number }[]> {
+  async getHeatmapData(filters?: OdrFilters): Promise<{ location: string; timeOfDay: string; count: number }[]> {
     const conditions = [];
     if (filters?.dateFrom) conditions.push(gte(incidents.occurredAt, new Date(filters.dateFrom)));
     if (filters?.dateTo) conditions.push(lte(incidents.occurredAt, new Date(filters.dateTo)));
@@ -1247,6 +1256,57 @@ export class DatabaseStorage implements IStorage {
   async createEventCheckin(checkin: InsertEventCheckin & { checkedInBy: string }): Promise<EventCheckin> {
     const [newCheckin] = await db.insert(eventCheckins).values(checkin).returning();
     return newCheckin;
+  }
+
+  // Staff / Profiles Management
+  async getAllProfiles(): Promise<(Profile & { user: User })[]> {
+    const results = await db
+      .select({
+        id: profiles.id,
+        userId: profiles.userId,
+        role: profiles.role,
+        title: profiles.title,
+        gender: profiles.gender,
+        hispanicLatino: profiles.hispanicLatino,
+        hispanicMissing: profiles.hispanicMissing,
+        raceCodes: profiles.raceCodes,
+        raceMissing: profiles.raceMissing,
+        user: users,
+      })
+      .from(profiles)
+      .innerJoin(users, eq(profiles.userId, users.id));
+    return results as (Profile & { user: User })[];
+  }
+
+  async updateProfileRole(userId: string, role: string): Promise<Profile> {
+    const [updated] = await db
+      .update(profiles)
+      .set({ role: role as any })
+      .where(eq(profiles.userId, userId))
+      .returning();
+    return updated;
+  }
+
+  // Module Config
+  async getModuleConfigs(): Promise<ModuleConfig[]> {
+    return await db.select().from(moduleConfig).orderBy(moduleConfig.moduleName);
+  }
+
+  async upsertModuleConfig(config: InsertModuleConfig): Promise<ModuleConfig> {
+    const [result] = await db
+      .insert(moduleConfig)
+      .values(config)
+      .onConflictDoUpdate({
+        target: moduleConfig.moduleKey,
+        set: {
+          enabled: config.enabled,
+          visibleToRoles: config.visibleToRoles,
+          updatedAt: new Date(),
+          updatedBy: config.updatedBy,
+        },
+      })
+      .returning();
+    return result;
   }
 }
 
