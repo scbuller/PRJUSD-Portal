@@ -200,15 +200,17 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background flex">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card shadow-sm fixed h-full z-30">
-        <div className="p-6">
-          <div className="flex flex-col items-center gap-2 mb-8">
+        <div className="p-6 pb-2 shrink-0">
+          <div className="flex flex-col items-center gap-2">
             <img src={logoFull} alt="Paso Robles Joint Unified School District" className="h-16 object-contain" data-testid="img-sidebar-logo" />
             <p className="text-xs text-muted-foreground font-medium font-display">Campus Management Portal</p>
           </div>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 py-2">
           <Navigation />
         </div>
 
-        <div className="mt-auto p-6 border-t border-border bg-muted/30">
+        <div className="shrink-0 p-6 border-t border-border bg-muted/30">
           <div className="flex items-center gap-3 mb-4">
             <Avatar className="h-10 w-10 border-2 border-background shadow-sm">
               <AvatarImage src={user?.profileImageUrl || undefined} />
