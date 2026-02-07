@@ -1,8 +1,9 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Layout } from "@/components/Layout";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useProfile } from "@/hooks/use-profile";
+import { useDueDateCheck } from "@/components/DueDateWarningDialog";
 import { format, isToday, subDays } from "date-fns";
 import type { SelCheckinWithStudent, SelFollowUpTask, Student } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,6 +74,14 @@ export default function SelCheckins() {
   const [taskDueDate, setTaskDueDate] = useState("");
   const [taskNotes, setTaskNotes] = useState("");
   const { toast } = useToast();
+
+  const handleDueDateConfirmed = useCallback((date: string) => {
+    setTaskDueDate(date);
+  }, []);
+
+  const { checkDate: checkDueDate, checking: checkingDueDate, dialog: dueDateDialog } = useDueDateCheck({
+    onDateConfirmed: handleDueDateConfirmed,
+  });
 
   const { data: profile } = useProfile();
   const { data: checkins, isLoading: checkinsLoading } = useQuery<SelCheckinWithStudent[]>({
@@ -701,12 +710,22 @@ export default function SelCheckins() {
               </div>
               <div className="space-y-2">
                 <Label>Due Date (optional)</Label>
-                <Input
-                  type="date"
-                  value={taskDueDate}
-                  onChange={(e) => setTaskDueDate(e.target.value)}
-                  data-testid="input-task-due-date"
-                />
+                <div className="relative">
+                  <Input
+                    type="date"
+                    value={taskDueDate}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val) {
+                        checkDueDate(val);
+                      } else {
+                        setTaskDueDate("");
+                      }
+                    }}
+                    disabled={checkingDueDate}
+                    data-testid="input-task-due-date"
+                  />
+                </div>
               </div>
               <div className="space-y-2">
                 <Label>Notes (optional)</Label>
@@ -733,6 +752,7 @@ export default function SelCheckins() {
             </div>
           </DialogContent>
         </Dialog>
+      {dueDateDialog}
       </div>
     </Layout>
   );

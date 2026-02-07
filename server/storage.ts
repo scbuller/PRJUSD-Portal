@@ -29,7 +29,7 @@ import {
   type ModuleConfig, type InsertModuleConfig
 } from "@shared/schema";
 import { inArray } from "drizzle-orm";
-import { eq, desc, and, or, count, sql, gte, lte, sum } from "drizzle-orm";
+import { eq, desc, and, or, count, sql, gte, lte, lt, gt, sum } from "drizzle-orm";
 import { IAuthStorage } from "./replit_integrations/auth/storage";
 
 export interface OdrFilters {
@@ -204,6 +204,7 @@ export interface IStorage extends IAuthStorage {
   upsertSchoolCalendarDay(day: InsertSchoolCalendarDay): Promise<SchoolCalendarDay>;
   bulkUpsertSchoolCalendarDays(days: InsertSchoolCalendarDay[]): Promise<SchoolCalendarDay[]>;
   isSchoolDay(date: string): Promise<boolean>;
+  findNearestWorkDay(date: string, direction: 'before' | 'after'): Promise<{ date: string; dayType: string } | null>;
 
   // Universal Tasks
   getTasks(filters?: { assignedTo?: string; status?: string; taskType?: string; studentId?: number }): Promise<TaskWithDetails[]>;
@@ -1454,8 +1455,52 @@ export class DatabaseStorage implements IStorage {
 
   async isSchoolDay(date: string): Promise<boolean> {
     const day = await this.getSchoolCalendarDay(date);
-    if (!day) return true; // default: if not in calendar, assume school day on weekdays
+    if (!day) return true;
     return day.dayType === 'school_day' || day.dayType === 'minimum_day';
+  }
+
+  async findNearestWorkDay(date: string, direction: 'before' | 'after'): Promise<{ date: string; dayType: string } | null> {
+    const workTypes = ['school_day', 'pd_day', 'minimum_day'];
+    const d = new Date(date + 'T12:00:00');
+    const boundaryDate = new Date(d);
+    boundaryDate.setDate(boundaryDate.getDate() + (direction === 'before' ? -60 : 60));
+    const boundaryStr = boundaryDate.toISOString().slice(0, 10);
+
+    const calendarDays = direction === 'before'
+      ? await db.select().from(schoolCalendar)
+          .where(and(
+            lt(schoolCalendar.calendarDate, date),
+            gte(schoolCalendar.calendarDate, boundaryStr),
+            inArray(schoolCalendar.dayType, workTypes as any)
+          ))
+          .orderBy(desc(schoolCalendar.calendarDate))
+          .limit(1)
+      : await db.select().from(schoolCalendar)
+          .where(and(
+            gt(schoolCalendar.calendarDate, date),
+            lte(schoolCalendar.calendarDate, boundaryStr),
+            inArray(schoolCalendar.dayType, workTypes as any)
+          ))
+          .orderBy(schoolCalendar.calendarDate)
+          .limit(1);
+
+    if (calendarDays.length > 0) {
+      return { date: calendarDays[0].calendarDate, dayType: calendarDays[0].dayType };
+    }
+
+    for (let i = 1; i <= 14; i++) {
+      const check = new Date(d);
+      check.setDate(check.getDate() + (direction === 'before' ? -i : i));
+      const dow = check.getDay();
+      if (dow !== 0 && dow !== 6) {
+        const checkStr = check.toISOString().slice(0, 10);
+        const existing = await this.getSchoolCalendarDay(checkStr);
+        if (!existing || workTypes.includes(existing.dayType)) {
+          return { date: checkStr, dayType: existing?.dayType || 'school_day' };
+        }
+      }
+    }
+    return null;
   }
 
   // Universal Tasks

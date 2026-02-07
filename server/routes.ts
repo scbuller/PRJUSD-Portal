@@ -1161,6 +1161,39 @@ export async function registerRoutes(
     res.json({ isSchoolDay: isSchool });
   });
 
+  app.get('/api/calendar/check-due-date/:date', requireAuth, async (req: any, res) => {
+    const date = req.params.date;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ message: "Invalid date format. Use YYYY-MM-DD." });
+    }
+    const parsed = new Date(date + 'T12:00:00');
+    if (isNaN(parsed.getTime())) {
+      return res.status(400).json({ message: "Invalid date." });
+    }
+
+    const day = await storage.getSchoolCalendarDay(date);
+    const dow = parsed.getDay();
+
+    const isWorkDay = !day
+      ? (dow !== 0 && dow !== 6)
+      : (day.dayType === 'school_day' || day.dayType === 'pd_day' || day.dayType === 'minimum_day');
+
+    if (isWorkDay) {
+      return res.json({ isWorkDay: true, date, dayType: day?.dayType || 'school_day' });
+    }
+
+    const prevDay = await storage.findNearestWorkDay(date, 'before');
+    const nextDay = await storage.findNearestWorkDay(date, 'after');
+
+    res.json({
+      isWorkDay: false,
+      date,
+      dayType: day?.dayType || (dow === 0 || dow === 6 ? 'weekend' : 'unknown'),
+      previousWorkDay: prevDay || null,
+      nextWorkDay: nextDay || null,
+    });
+  });
+
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
   app.post('/api/calendar/upload/preview', requireAuth, upload.single('file'), async (req: any, res) => {
