@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Loader2, Search, User } from "lucide-react";
 import { useState } from "react";
+import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 
 export default function StudentsList() {
@@ -76,7 +77,9 @@ export default function StudentsList() {
                     <Badge variant="outline">Grade {student.grade}</Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="sm">History</Button>
+                    <Link href={`/students/${student.id}`}>
+                      <Button variant="ghost" size="sm" data-testid={`button-history-${student.id}`}>History</Button>
+                    </Link>
                   </TableCell>
                 </TableRow>
               ))}

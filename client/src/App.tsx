@@ -14,6 +14,7 @@ import IncidentsList from "@/pages/IncidentsList";
 import StudentsList from "@/pages/StudentsList";
 import AeriesIntegration from "@/pages/AeriesIntegration";
 import SwisAnalytics from "@/pages/SwisAnalytics";
+import StudentProfile from "@/pages/StudentProfile";
 import NotFound from "@/pages/NotFound";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -51,6 +52,9 @@ function Router() {
       </Route>
       <Route path="/incidents">
         <ProtectedRoute component={IncidentsList} />
+      </Route>
+      <Route path="/students/:id">
+        <ProtectedRoute component={StudentProfile} />
       </Route>
       <Route path="/students">
         <ProtectedRoute component={StudentsList} />
