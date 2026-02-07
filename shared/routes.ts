@@ -5,10 +5,12 @@ import {
   insertIncidentSchema, 
   insertInterventionSchema, 
   insertProfileSchema,
+  insertAeriesConfigSchema,
   students,
   incidents,
   interventions,
   profiles,
+  aeriesConfig,
   incidentTypeEnum,
   interventionTypeEnum
 } from './schema';

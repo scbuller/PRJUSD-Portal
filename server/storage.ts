@@ -1,10 +1,11 @@
 
 import { db } from "./db";
 import { 
-  users, profiles, students, incidents, interventions,
+  users, profiles, students, incidents, interventions, aeriesConfig,
   type User, type InsertUser, type Profile, type InsertProfile,
   type Student, type InsertStudent, type Incident, type InsertIncident,
-  type Intervention, type InsertIntervention
+  type Intervention, type InsertIntervention,
+  type AeriesConfig, type InsertAeriesConfig
 } from "@shared/schema";
 import { eq, desc, and, count, sql } from "drizzle-orm";
 import { IAuthStorage } from "./replit_integrations/auth/storage";
@@ -92,13 +93,18 @@ export class DatabaseStorage implements IStorage {
 
   // Incidents
   async getIncidents(filters?: { studentId?: number; reporterId?: string }): Promise<(Incident & { student: Student })[]> {
-    let query = db.select({
+    const conditions = [];
+    if (filters?.studentId) conditions.push(eq(incidents.studentId, filters.studentId));
+    if (filters?.reporterId) conditions.push(eq(incidents.reporterId, filters.reporterId));
+
+    const query = db.select({
       id: incidents.id,
       studentId: incidents.studentId,
       reporterId: incidents.reporterId,
       type: incidents.type,
       description: incidents.description,
       location: incidents.location,
+      aeriesIncidentId: incidents.aeriesIncidentId,
       occurredAt: incidents.occurredAt,
       createdAt: incidents.createdAt,
       student: students
@@ -107,18 +113,8 @@ export class DatabaseStorage implements IStorage {
     .innerJoin(students, eq(incidents.studentId, students.id))
     .orderBy(desc(incidents.occurredAt));
 
-    if (filters?.studentId) {
-      query.where(eq(incidents.studentId, filters.studentId));
-    }
-    
-    // Note: Drizzle query builder 'where' overwrites previous where. 
-    // To support multiple filters, we need to construct the condition.
-    const conditions = [];
-    if (filters?.studentId) conditions.push(eq(incidents.studentId, filters.studentId));
-    if (filters?.reporterId) conditions.push(eq(incidents.reporterId, filters.reporterId));
-    
     if (conditions.length > 0) {
-      // @ts-ignore - weird type issue with spread and and()
+      // @ts-ignore
       query.where(and(...conditions));
     }
 
@@ -144,6 +140,7 @@ export class DatabaseStorage implements IStorage {
       staffId: interventions.staffId,
       type: interventions.type,
       description: interventions.description,
+      aeriesDispositionCode: interventions.aeriesDispositionCode,
       occurredAt: interventions.occurredAt,
       createdAt: interventions.createdAt,
       student: students

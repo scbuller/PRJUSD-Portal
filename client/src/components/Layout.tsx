@@ -10,7 +10,8 @@ import {
   LogOut,
   Menu,
   School,
-  ClipboardList
+  ClipboardList,
+  Database
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,6 +64,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <NavItem href="/incidents" icon={ClipboardList} label="All Incidents" />
           <NavItem href="/students" icon={Users} label="Students" />
           {isOffice && <NavItem href="/incidents/new" icon={PlusCircle} label="New Incident" />}
+          {isDistrict && <NavItem href="/aeries" icon={Database} label="Aeries SIS" />}
         </>
       )}
     </div>

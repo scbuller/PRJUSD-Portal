@@ -12,6 +12,7 @@ import Dashboard from "@/pages/Dashboard";
 import NewIncident from "@/pages/NewIncident";
 import IncidentsList from "@/pages/IncidentsList";
 import StudentsList from "@/pages/StudentsList";
+import AeriesIntegration from "@/pages/AeriesIntegration";
 import NotFound from "@/pages/NotFound";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -52,6 +53,9 @@ function Router() {
       </Route>
       <Route path="/students">
         <ProtectedRoute component={StudentsList} />
+      </Route>
+      <Route path="/aeries">
+        <ProtectedRoute component={AeriesIntegration} />
       </Route>
 
       {/* Fallback */}
