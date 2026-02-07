@@ -23,11 +23,15 @@ import {
   Heart,
   MessageSquare,
   ChevronRight,
-  CircleDot
+  CircleDot,
+  FileCheck,
+  Monitor,
+  CheckCircle,
+  XCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Link } from "wouter";
 import { format, formatDistanceToNow, isPast } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -280,6 +284,10 @@ export default function Dashboard() {
           <Skeleton className="h-48 w-full rounded-xl" />
         )}
 
+        {role && role !== 'student' && (
+          <MyDocumentsDevicesCard />
+        )}
+
         {/* District Admin View - Analytics */}
         {isDistrict && (
           <motion.div 
@@ -371,6 +379,81 @@ export default function Dashboard() {
         onOpenChange={(open) => { if (!open) setSelectedTask(null); }}
       />
     </Layout>
+  );
+}
+
+function MyDocumentsDevicesCard() {
+  const now = new Date();
+  const currentAcademicYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+
+  const { data: mySignatures = [], isLoading: loadingSigs } = useQuery<any[]>({
+    queryKey: ['/api/aup-signatures/my'],
+  });
+
+  const { data: myDevices = [], isLoading: loadingDevices } = useQuery<any[]>({
+    queryKey: ['/api/devices/my'],
+  });
+
+  const currentYearSig = mySignatures.find((s: any) => s.document?.academicYear === currentAcademicYear && s.signedAt);
+  const hasSigned = !!currentYearSig;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.25 }}
+    >
+      <Card className="p-6">
+        <div className="flex items-center gap-2 mb-4">
+          <FileCheck className="h-5 w-5 text-primary" />
+          <h3 className="font-display font-bold text-lg" data-testid="text-my-docs-title">My Documents & Devices</h3>
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex items-center justify-between p-3 border rounded-md" data-testid="my-aup-status">
+            <div className="flex items-center gap-2">
+              {hasSigned ? (
+                <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />
+              ) : (
+                <XCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
+              )}
+              <div>
+                <p className="text-sm font-medium">AUP Status ({currentAcademicYear}-{currentAcademicYear + 1})</p>
+                <p className="text-xs text-muted-foreground">
+                  {hasSigned
+                    ? `Signed on ${new Date(currentYearSig.signedAt).toLocaleDateString()}`
+                    : 'Not yet signed for this academic year'}
+                </p>
+              </div>
+            </div>
+            <Badge variant={hasSigned ? 'default' : 'destructive'} data-testid="badge-my-aup">
+              {hasSigned ? 'Signed' : 'Not Signed'}
+            </Badge>
+          </div>
+
+          {loadingDevices ? (
+            <Skeleton className="h-12 w-full" />
+          ) : myDevices.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-2">No devices assigned to you</p>
+          ) : (
+            <div className="space-y-2">
+              {myDevices.map((device: any) => (
+                <div key={device.id} className="flex items-center justify-between p-2 border rounded-md" data-testid={`my-device-${device.id}`}>
+                  <div className="flex items-center gap-2">
+                    <Monitor className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <p className="text-sm font-medium">{device.deviceName}</p>
+                      <p className="text-xs text-muted-foreground">{device.serialNumber || 'No serial'}</p>
+                    </div>
+                  </div>
+                  <Badge variant="outline">{device.deviceType}</Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Card>
+    </motion.div>
   );
 }
 

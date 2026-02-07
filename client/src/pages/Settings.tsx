@@ -1,26 +1,30 @@
+import { useState } from "react";
 import { useLocation, Redirect } from "wouter";
 import { Layout } from "@/components/Layout";
 import { useProfile } from "@/hooks/use-profile";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   Users, Database, Shield, Settings as SettingsIcon, UserCog,
   FileText, DoorOpen, Gift, Heart, CalendarCheck, Megaphone,
   CalendarDays, Star, ClipboardCheck, ShieldAlert, BarChart3,
-  CheckCircle, XCircle, Info,
+  CheckCircle, XCircle, Info, Upload, Download, Monitor, FileCheck, Trash2, Plus,
 } from "lucide-react";
 import StudentsList from "@/pages/StudentsList";
 import AeriesIntegration from "@/pages/AeriesIntegration";
-import type { Profile, User, ModuleConfig, RolePermission } from "@shared/schema";
+import type { Profile, User, ModuleConfig, RolePermission, AupDocument, Device } from "@shared/schema";
 
 type StaffProfile = Profile & { user: User };
 
@@ -132,6 +136,10 @@ export default function SettingsPage() {
               <Shield className="h-4 w-4 mr-2" />
               Permissions & Roles
             </TabsTrigger>
+            <TabsTrigger value="documents" data-testid="tab-documents">
+              <FileCheck className="h-4 w-4 mr-2" />
+              Documents & Devices
+            </TabsTrigger>
             {isDistrict && (
               <TabsTrigger value="modules" data-testid="tab-modules">
                 <SettingsIcon className="h-4 w-4 mr-2" />
@@ -157,6 +165,10 @@ export default function SettingsPage() {
 
           <TabsContent value="roles" className="mt-6">
             <RolesSettingsContent />
+          </TabsContent>
+
+          <TabsContent value="documents" className="mt-6">
+            <DocumentsDevicesContent />
           </TabsContent>
 
           {isDistrict && (
@@ -385,6 +397,392 @@ function RolesSettingsContent() {
                           </td>
                         );
                       })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function DocumentsDevicesContent() {
+  const { data: profile } = useProfile();
+  const isManageAup = profile && ['site_leader', 'district_admin', 'site_clerical'].includes(profile.role);
+  const { toast } = useToast();
+  const now = new Date();
+  const currentAcademicYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+  const [selectedYear, setSelectedYear] = useState(currentAcademicYear);
+  const [aupTypeFilter, setAupTypeFilter] = useState<string>("all");
+  const [showUploadDialog, setShowUploadDialog] = useState(false);
+  const [showDeviceDialog, setShowDeviceDialog] = useState(false);
+  const [showSignaturesDialog, setShowSignaturesDialog] = useState<number | null>(null);
+
+  const { data: aupDocs = [], isLoading: docsLoading } = useQuery({
+    queryKey: ['/api/aup-documents', selectedYear, aupTypeFilter],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      params.set('academicYear', selectedYear.toString());
+      if (aupTypeFilter !== 'all') params.set('aupType', aupTypeFilter);
+      const res = await fetch(`/api/aup-documents?${params}`);
+      if (!res.ok) throw new Error('Failed to fetch');
+      return res.json();
+    },
+  });
+
+  const { data: devices = [], isLoading: devicesLoading } = useQuery({
+    queryKey: ['/api/devices'],
+  });
+
+  const { data: signatures = [] } = useQuery({
+    queryKey: ['/api/aup-signatures/document', showSignaturesDialog],
+    queryFn: async () => {
+      if (!showSignaturesDialog) return [];
+      const res = await fetch(`/api/aup-signatures/document/${showSignaturesDialog}`);
+      if (!res.ok) throw new Error('Failed');
+      return res.json();
+    },
+    enabled: !!showSignaturesDialog,
+  });
+
+  const uploadMutation = useMutation({
+    mutationFn: async (formData: FormData) => {
+      const res = await fetch('/api/aup-documents', { method: 'POST', body: formData, credentials: 'include' });
+      if (!res.ok) throw new Error('Upload failed');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/aup-documents'] });
+      setShowUploadDialog(false);
+      toast({ title: "AUP document uploaded successfully" });
+    },
+    onError: () => toast({ title: "Failed to upload document", variant: "destructive" }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest('DELETE', `/api/aup-documents/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/aup-documents'] });
+      toast({ title: "Document deleted" });
+    },
+  });
+
+  const createDeviceMutation = useMutation({
+    mutationFn: async (data: any) => {
+      await apiRequest('POST', '/api/devices', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/devices'] });
+      setShowDeviceDialog(false);
+      toast({ title: "Device added successfully" });
+    },
+    onError: () => toast({ title: "Failed to add device", variant: "destructive" }),
+  });
+
+  const handleUpload = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    uploadMutation.mutate(formData);
+  };
+
+  const handleAddDevice = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    createDeviceMutation.mutate(data);
+  };
+
+  const yearOptions = Array.from({ length: 5 }, (_, i) => currentAcademicYear - 2 + i);
+
+  return (
+    <div className="space-y-8">
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle data-testid="text-aup-title">AUP Documents</CardTitle>
+            <CardDescription>Manage Acceptable Use Policy documents for students and staff</CardDescription>
+          </div>
+          {isManageAup && (
+            <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>
+              <DialogTrigger asChild>
+                <Button data-testid="button-upload-aup">
+                  <Upload className="h-4 w-4 mr-2" />
+                  Upload AUP
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Upload AUP Document</DialogTitle>
+                </DialogHeader>
+                <form onSubmit={handleUpload} className="space-y-4">
+                  <div>
+                    <Label>Academic Year</Label>
+                    <Select name="academicYear" defaultValue={currentAcademicYear.toString()}>
+                      <SelectTrigger data-testid="select-aup-year">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {yearOptions.map(y => (
+                          <SelectItem key={y} value={y.toString()}>{y}-{y+1}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>AUP Type</Label>
+                    <Select name="aupType" defaultValue="student">
+                      <SelectTrigger data-testid="select-aup-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="student">Student AUP</SelectItem>
+                        <SelectItem value="staff">Staff AUP</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Title</Label>
+                    <Input name="title" placeholder="e.g., Student Technology AUP 2025-2026" required data-testid="input-aup-title" />
+                  </div>
+                  <div>
+                    <Label>PDF File</Label>
+                    <Input type="file" name="file" accept=".pdf" required data-testid="input-aup-file" />
+                  </div>
+                  <Button type="submit" disabled={uploadMutation.isPending} data-testid="button-submit-aup">
+                    {uploadMutation.isPending ? "Uploading..." : "Upload Document"}
+                  </Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          )}
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-4 mb-4">
+            <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
+              <SelectTrigger className="w-40" data-testid="select-filter-year">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {yearOptions.map(y => (
+                  <SelectItem key={y} value={y.toString()}>{y}-{y+1}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex gap-1">
+              {["all", "student", "staff"].map(t => (
+                <Button
+                  key={t}
+                  variant={aupTypeFilter === t ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setAupTypeFilter(t)}
+                  data-testid={`button-filter-${t}`}
+                >
+                  {t === "all" ? "All" : t === "student" ? "Student" : "Staff"}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          {docsLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </div>
+          ) : aupDocs.length === 0 ? (
+            <p className="text-muted-foreground text-sm py-8 text-center">No AUP documents uploaded for {selectedYear}-{selectedYear + 1}</p>
+          ) : (
+            <div className="space-y-3">
+              {aupDocs.map((doc: any) => (
+                <div key={doc.id} className="flex items-center justify-between p-3 border rounded-md" data-testid={`aup-doc-${doc.id}`}>
+                  <div className="flex items-center gap-3">
+                    <FileCheck className="h-5 w-5 text-muted-foreground" />
+                    <div>
+                      <p className="font-medium">{doc.title}</p>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Badge variant={doc.aupType === 'student' ? 'default' : 'secondary'}>
+                          {doc.aupType === 'student' ? 'Student' : 'Staff'}
+                        </Badge>
+                        <span>{doc.fileName}</span>
+                        <span>{doc.signatureCount || 0} signatures</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="icon" asChild data-testid={`button-download-aup-${doc.id}`}>
+                      <a href={`/api/aup-documents/${doc.id}/download`} download>
+                        <Download className="h-4 w-4" />
+                      </a>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowSignaturesDialog(doc.id)}
+                      data-testid={`button-signatures-${doc.id}`}
+                    >
+                      Signatures
+                    </Button>
+                    {isManageAup && profile?.role !== 'site_clerical' && (
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => deleteMutation.mutate(doc.id)}
+                        data-testid={`button-delete-aup-${doc.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={!!showSignaturesDialog} onOpenChange={() => setShowSignaturesDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>AUP Signatures</DialogTitle>
+          </DialogHeader>
+          {signatures.length === 0 ? (
+            <p className="text-muted-foreground text-sm py-4 text-center">No signatures recorded yet</p>
+          ) : (
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {signatures.map((sig: any) => (
+                <div key={sig.id} className="flex items-center justify-between p-2 border rounded-md" data-testid={`signature-${sig.id}`}>
+                  <div>
+                    <p className="font-medium text-sm">
+                      {sig.signer ? `${sig.signer.firstName || ''} ${sig.signer.lastName || ''}`.trim() : sig.signedByName || 'Unknown'}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Signed {sig.signedAt ? new Date(sig.signedAt).toLocaleDateString() : 'N/A'}
+                    </p>
+                  </div>
+                  <Badge variant="outline">
+                    <CheckCircle className="h-3 w-3 mr-1" />
+                    Signed
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle data-testid="text-devices-title">Device Inventory</CardTitle>
+            <CardDescription>Track assigned devices (Chromebooks, iPads, etc.)</CardDescription>
+          </div>
+          {isManageAup && (
+            <Dialog open={showDeviceDialog} onOpenChange={setShowDeviceDialog}>
+              <DialogTrigger asChild>
+                <Button data-testid="button-add-device">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Device
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Add Device</DialogTitle>
+                </DialogHeader>
+                <form onSubmit={handleAddDevice} className="space-y-4">
+                  <div>
+                    <Label>Device Name</Label>
+                    <Input name="deviceName" placeholder="e.g., Chromebook #142" required data-testid="input-device-name" />
+                  </div>
+                  <div>
+                    <Label>Device Type</Label>
+                    <Select name="deviceType" defaultValue="chromebook">
+                      <SelectTrigger data-testid="select-device-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="chromebook">Chromebook</SelectItem>
+                        <SelectItem value="ipad">iPad</SelectItem>
+                        <SelectItem value="laptop">Laptop</SelectItem>
+                        <SelectItem value="hotspot">Hotspot</SelectItem>
+                        <SelectItem value="calculator">Calculator</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Serial Number</Label>
+                    <Input name="serialNumber" placeholder="Serial number" data-testid="input-serial" />
+                  </div>
+                  <div>
+                    <Label>Asset Tag</Label>
+                    <Input name="assetTag" placeholder="Asset tag" data-testid="input-asset-tag" />
+                  </div>
+                  <div>
+                    <Label>Site</Label>
+                    <Input name="site" placeholder="School site" data-testid="input-device-site" />
+                  </div>
+                  <div>
+                    <Label>Notes</Label>
+                    <Input name="notes" placeholder="Optional notes" data-testid="input-device-notes" />
+                  </div>
+                  <Button type="submit" disabled={createDeviceMutation.isPending} data-testid="button-submit-device">
+                    {createDeviceMutation.isPending ? "Adding..." : "Add Device"}
+                  </Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          )}
+        </CardHeader>
+        <CardContent>
+          {devicesLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : devices.length === 0 ? (
+            <p className="text-muted-foreground text-sm py-8 text-center">No devices in inventory</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-2 font-medium">Device</th>
+                    <th className="text-left p-2 font-medium">Type</th>
+                    <th className="text-left p-2 font-medium">Serial</th>
+                    <th className="text-left p-2 font-medium">Asset Tag</th>
+                    <th className="text-left p-2 font-medium">Status</th>
+                    <th className="text-left p-2 font-medium">Assigned To</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {devices.map((device: any) => (
+                    <tr key={device.id} className="border-b" data-testid={`device-row-${device.id}`}>
+                      <td className="p-2">
+                        <div className="flex items-center gap-2">
+                          <Monitor className="h-4 w-4 text-muted-foreground" />
+                          {device.deviceName}
+                        </div>
+                      </td>
+                      <td className="p-2">
+                        <Badge variant="outline">{device.deviceType}</Badge>
+                      </td>
+                      <td className="p-2 text-muted-foreground">{device.serialNumber || '\u2014'}</td>
+                      <td className="p-2 text-muted-foreground">{device.assetTag || '\u2014'}</td>
+                      <td className="p-2">
+                        <Badge variant={device.status === 'available' ? 'default' : device.status === 'assigned' ? 'secondary' : 'destructive'}>
+                          {device.status}
+                        </Badge>
+                      </td>
+                      <td className="p-2">
+                        {device.assignedUser ? `${device.assignedUser.firstName || ''} ${device.assignedUser.lastName || ''}`.trim()
+                          : device.assignedStudent ? `${device.assignedStudent.firstName} ${device.assignedStudent.lastName}`
+                          : '\u2014'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

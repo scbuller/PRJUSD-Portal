@@ -1157,6 +1157,253 @@ export async function registerRoutes(
     }
   });
 
+  // --- Devices ---
+  app.get("/api/devices", requireAuth, async (req: any, res) => {
+    try {
+      const site = req.query.site as string | undefined;
+      const devices = await storage.getDevices(site);
+      res.json(devices);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch devices" });
+    }
+  });
+
+  app.get("/api/devices/my", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const devices = await storage.getDevicesByUser(userId);
+      res.json(devices);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch user devices" });
+    }
+  });
+
+  app.get("/api/devices/student/:studentId", requireAuth, async (req: any, res) => {
+    try {
+      const studentId = parseInt(req.params.studentId);
+      if (isNaN(studentId)) return res.status(400).json({ message: "Invalid student ID" });
+      const devices = await storage.getDevicesByStudent(studentId);
+      res.json(devices);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch student devices" });
+    }
+  });
+
+  app.post("/api/devices", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getProfile(userId);
+      if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
+        return res.status(403).json({ message: "Not authorized to manage devices" });
+      }
+      const device = await storage.createDevice(req.body);
+      res.json(device);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to create device" });
+    }
+  });
+
+  app.patch("/api/devices/:id", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getProfile(userId);
+      if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
+        return res.status(403).json({ message: "Not authorized to manage devices" });
+      }
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid device ID" });
+      const device = await storage.updateDevice(id, req.body);
+      res.json(device);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to update device" });
+    }
+  });
+
+  // --- AUP Documents ---
+  app.get("/api/aup-documents", requireAuth, async (req: any, res) => {
+    try {
+      const academicYear = req.query.academicYear ? parseInt(req.query.academicYear as string) : undefined;
+      const aupType = req.query.aupType as string | undefined;
+      const docs = await storage.getAupDocuments(academicYear, aupType);
+      const withoutData = docs.map(({ fileData, ...rest }) => rest);
+      res.json(withoutData);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch AUP documents" });
+    }
+  });
+
+  app.get("/api/aup-documents/:id/download", requireAuth, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid document ID" });
+      const doc = await storage.getAupDocument(id);
+      if (!doc) return res.status(404).json({ message: "Document not found" });
+      const buffer = Buffer.from(doc.fileData, 'base64');
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${doc.fileName}"`);
+      res.send(buffer);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to download AUP document" });
+    }
+  });
+
+  const aupUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+  app.post("/api/aup-documents", requireAuth, aupUpload.single('file'), async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getProfile(userId);
+      if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
+        return res.status(403).json({ message: "Only users with Manage AUP permission can upload documents" });
+      }
+      if (!req.file) return res.status(400).json({ message: "No file uploaded" });
+      const { academicYear, aupType, title } = req.body;
+      if (!academicYear || !aupType || !title) {
+        return res.status(400).json({ message: "Academic year, AUP type, and title are required" });
+      }
+      const fileData = req.file.buffer.toString('base64');
+      const doc = await storage.createAupDocument({
+        academicYear: parseInt(academicYear),
+        aupType,
+        title,
+        fileName: req.file.originalname,
+        fileData,
+        fileSize: req.file.size,
+        uploadedBy: userId,
+      });
+      const { fileData: _, ...docWithoutData } = doc;
+      res.json(docWithoutData);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to upload AUP document" });
+    }
+  });
+
+  app.delete("/api/aup-documents/:id", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getProfile(userId);
+      if (!profile || !['site_leader', 'district_admin'].includes(profile.role)) {
+        return res.status(403).json({ message: "Not authorized to delete AUP documents" });
+      }
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid document ID" });
+      await storage.deleteAupDocument(id);
+      res.json({ success: true });
+    } catch (err) {
+      res.status(500).json({ message: "Failed to delete AUP document" });
+    }
+  });
+
+  // --- AUP Signatures ---
+  app.get("/api/aup-signatures/my", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const sigs = await storage.getAupSignaturesByUser(userId);
+      res.json(sigs);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch AUP signatures" });
+    }
+  });
+
+  app.get("/api/aup-signatures/student/:studentId", requireAuth, async (req: any, res) => {
+    try {
+      const studentId = parseInt(req.params.studentId);
+      if (isNaN(studentId)) return res.status(400).json({ message: "Invalid student ID" });
+      const sigs = await storage.getAupSignaturesByStudent(studentId);
+      res.json(sigs);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch student AUP signatures" });
+    }
+  });
+
+  app.get("/api/aup-signatures/document/:documentId", requireAuth, async (req: any, res) => {
+    try {
+      const documentId = parseInt(req.params.documentId);
+      if (isNaN(documentId)) return res.status(400).json({ message: "Invalid document ID" });
+      const sigs = await storage.getAupSignaturesByDocument(documentId);
+      res.json(sigs);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch document signatures" });
+    }
+  });
+
+  app.post("/api/aup-signatures", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getProfile(userId);
+      if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
+        return res.status(403).json({ message: "Not authorized to record AUP signatures" });
+      }
+      const sig = await storage.createAupSignature(req.body);
+      res.json(sig);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to record AUP signature" });
+    }
+  });
+
+  app.get("/api/aup-signatures/status", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.query.userId as string | undefined;
+      const studentId = req.query.studentId ? parseInt(req.query.studentId as string) : undefined;
+      const academicYear = req.query.academicYear ? parseInt(req.query.academicYear as string) : undefined;
+      const sig = await storage.getAupSignatureStatus(userId, studentId, academicYear);
+      res.json(sig || null);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to check AUP status" });
+    }
+  });
+
+  // --- Insurance Plans ---
+  app.get("/api/insurance-plans", requireAuth, async (req: any, res) => {
+    try {
+      const academicYear = req.query.academicYear ? parseInt(req.query.academicYear as string) : undefined;
+      const plans = await storage.getInsurancePlans(academicYear);
+      res.json(plans);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch insurance plans" });
+    }
+  });
+
+  app.get("/api/insurance-plans/student/:studentId", requireAuth, async (req: any, res) => {
+    try {
+      const studentId = parseInt(req.params.studentId);
+      if (isNaN(studentId)) return res.status(400).json({ message: "Invalid student ID" });
+      const plans = await storage.getInsurancePlansByStudent(studentId);
+      res.json(plans);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch student insurance plans" });
+    }
+  });
+
+  app.post("/api/insurance-plans", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getProfile(userId);
+      if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
+        return res.status(403).json({ message: "Not authorized to manage insurance plans" });
+      }
+      const plan = await storage.createInsurancePlan({ ...req.body, createdBy: userId });
+      res.json(plan);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to create insurance plan" });
+    }
+  });
+
+  app.patch("/api/insurance-plans/:id", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getProfile(userId);
+      if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
+        return res.status(403).json({ message: "Not authorized to manage insurance plans" });
+      }
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid plan ID" });
+      const plan = await storage.updateInsurancePlan(id, req.body);
+      res.json(plan);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to update insurance plan" });
+    }
+  });
+
   // --- Module Config ---
   app.get(api.modules.list.path, requireAuth, async (req: any, res) => {
     const configs = await storage.getModuleConfigs();

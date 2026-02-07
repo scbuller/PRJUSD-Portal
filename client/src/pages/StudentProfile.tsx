@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import type { Student, IncidentWithStudent, InterventionWithDetails } from "@shared/schema";
 import { CALPADS_RACE_CODES, getCalpadsFederalRaceCategory } from "@shared/schema";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -23,7 +23,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Loader2, User, PlusCircle, ChevronDown, ArrowLeft, MapPin, AlertTriangle, Shield, Calendar } from "lucide-react";
+import { Loader2, User, PlusCircle, ChevronDown, ArrowLeft, MapPin, AlertTriangle, Shield, Calendar, Monitor, FileCheck, CheckCircle, XCircle, Download, ShieldCheck } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function formatLabel(value: string | null | undefined): string {
@@ -333,6 +333,10 @@ export default function StudentProfile() {
           </Card>
         )}
 
+        <StudentDevicesSection studentId={student.id} />
+        <StudentAupSection studentId={student.id} />
+        <StudentInsuranceSection studentId={student.id} />
+
         <Tabs defaultValue="incidents" data-testid="tabs-history">
           <TabsList>
             <TabsTrigger value="incidents" data-testid="tab-incidents">
@@ -404,6 +408,152 @@ export default function StudentProfile() {
         </Tabs>
       </div>
     </Layout>
+  );
+}
+
+function StudentDevicesSection({ studentId }: { studentId: number }) {
+  const { data: devices = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/devices/student', studentId],
+    queryFn: () => fetch(`/api/devices/student/${studentId}`, { credentials: "include" }).then(r => r.json()),
+    enabled: !!studentId,
+  });
+
+  return (
+    <Card data-testid="card-student-devices">
+      <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">Assigned Devices</CardTitle>
+        <Monitor className="h-4 w-4 text-muted-foreground" />
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <Skeleton className="h-12 w-full" />
+        ) : devices.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-4">No devices assigned</p>
+        ) : (
+          <div className="space-y-2">
+            {devices.map((device: any) => (
+              <div key={device.id} className="flex items-center justify-between p-2 border rounded-md" data-testid={`student-device-${device.id}`}>
+                <div className="flex items-center gap-2">
+                  <Monitor className="h-4 w-4 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium">{device.deviceName}</p>
+                    <p className="text-xs text-muted-foreground">{device.serialNumber || 'No serial'}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline">{device.deviceType}</Badge>
+                  <Badge variant={device.status === 'available' ? 'default' : device.status === 'assigned' ? 'secondary' : 'destructive'}>
+                    {device.status}
+                  </Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function StudentAupSection({ studentId }: { studentId: number }) {
+  const { data: signatures = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/aup-signatures/student', studentId],
+    queryFn: () => fetch(`/api/aup-signatures/student/${studentId}`, { credentials: "include" }).then(r => r.json()),
+    enabled: !!studentId,
+  });
+
+  return (
+    <Card data-testid="card-student-aup">
+      <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">AUP Status</CardTitle>
+        <FileCheck className="h-4 w-4 text-muted-foreground" />
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <Skeleton className="h-12 w-full" />
+        ) : signatures.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-4">No AUP records found</p>
+        ) : (
+          <div className="space-y-2">
+            {signatures.map((sig: any) => (
+              <div key={sig.id} className="flex items-center justify-between p-2 border rounded-md" data-testid={`student-aup-${sig.id}`}>
+                <div className="flex items-center gap-2">
+                  {sig.signedAt ? (
+                    <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />
+                  ) : (
+                    <XCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
+                  )}
+                  <div>
+                    <p className="text-sm font-medium">{sig.document?.title || 'AUP Document'}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {sig.signedAt ? `Signed ${new Date(sig.signedAt).toLocaleDateString()}` : 'Not signed'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={sig.signedAt ? 'default' : 'destructive'}>
+                    {sig.signedAt ? 'Signed' : 'Pending'}
+                  </Badge>
+                  {sig.document?.id && (
+                    <Button variant="outline" size="icon" asChild data-testid={`button-download-student-aup-${sig.id}`}>
+                      <a href={`/api/aup-documents/${sig.document.id}/download`} download>
+                        <Download className="h-4 w-4" />
+                      </a>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function StudentInsuranceSection({ studentId }: { studentId: number }) {
+  const { data: plans = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/insurance-plans/student', studentId],
+    queryFn: () => fetch(`/api/insurance-plans/student/${studentId}`, { credentials: "include" }).then(r => r.json()),
+    enabled: !!studentId,
+  });
+
+  return (
+    <Card data-testid="card-student-insurance">
+      <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">Insurance Plans</CardTitle>
+        <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <Skeleton className="h-12 w-full" />
+        ) : plans.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-4">No insurance plans on record</p>
+        ) : (
+          <div className="space-y-2">
+            {plans.map((plan: any) => (
+              <div key={plan.id} className="flex items-center justify-between p-2 border rounded-md" data-testid={`student-insurance-${plan.id}`}>
+                <div>
+                  <p className="text-sm font-medium">{plan.planType || 'Insurance Plan'}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {plan.provider || 'Unknown provider'}
+                    {plan.coverageStart && plan.coverageEnd && ` \u2022 ${new Date(plan.coverageStart).toLocaleDateString()} - ${new Date(plan.coverageEnd).toLocaleDateString()}`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {plan.academicYear && (
+                    <Badge variant="outline">{plan.academicYear}-{plan.academicYear + 1}</Badge>
+                  )}
+                  <Badge variant={plan.status === 'active' ? 'default' : plan.status === 'expired' ? 'destructive' : 'secondary'}>
+                    {plan.status || 'Unknown'}
+                  </Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
