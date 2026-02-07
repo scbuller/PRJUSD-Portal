@@ -5,6 +5,7 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import PDFDocument from "pdfkit";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -201,6 +202,264 @@ export async function registerRoutes(
 
     const data = await storage.getEquityReport(filters);
     res.json(data);
+  });
+
+  // --- Export: SWIS Analytics CSV ---
+  app.get('/api/export/swis/csv', requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const filters: any = {};
+    if (req.query.dateFrom) filters.dateFrom = req.query.dateFrom;
+    if (req.query.dateTo) filters.dateTo = req.query.dateTo;
+    if (req.query.grade) filters.grade = Number(req.query.grade);
+    if (req.query.location) filters.location = req.query.location;
+    if (req.query.type) filters.type = req.query.type;
+    if (req.query.motivation) filters.motivation = req.query.motivation;
+
+    const data = await storage.getSwisAnalytics(filters);
+    const sections: string[] = [];
+
+    sections.push(`School Insight - SWIS Report Export`);
+    sections.push(`Generated: ${new Date().toLocaleDateString()}`);
+    sections.push(``);
+
+    sections.push(`Total Referrals,${data.totalReferrals}`);
+    sections.push(`Average Per School Day,${data.avgPerSchoolDay}`);
+    sections.push(``);
+
+    sections.push(`--- Referrals by Problem Behavior ---`);
+    sections.push(`Behavior,Count`);
+    data.byBehavior.forEach((r: any) => sections.push(`${r.type},${r.count}`));
+    sections.push(``);
+
+    sections.push(`--- Referrals by Location ---`);
+    sections.push(`Location,Count`);
+    data.byLocation.forEach((r: any) => sections.push(`${r.location},${r.count}`));
+    sections.push(``);
+
+    sections.push(`--- Referrals by Time of Day ---`);
+    sections.push(`Time of Day,Count`);
+    data.byTimeOfDay.forEach((r: any) => sections.push(`${r.timeOfDay},${r.count}`));
+    sections.push(``);
+
+    sections.push(`--- Referrals by Day of Week ---`);
+    sections.push(`Day,Count`);
+    data.byDayOfWeek.forEach((r: any) => sections.push(`${r.dayName},${r.count}`));
+    sections.push(``);
+
+    sections.push(`--- Referrals by Motivation ---`);
+    sections.push(`Motivation,Count`);
+    data.byMotivation.forEach((r: any) => sections.push(`${r.motivation},${r.count}`));
+    sections.push(``);
+
+    sections.push(`--- Monthly Trend ---`);
+    sections.push(`Month,Count`);
+    data.byMonth.forEach((r: any) => sections.push(`${r.month},${r.count}`));
+    sections.push(``);
+
+    sections.push(`--- Top Students by Referral Count ---`);
+    sections.push(`Student,Grade,Count`);
+    data.topStudents.forEach((r: any) => sections.push(`"${r.lastName}, ${r.firstName}",${r.grade},${r.count}`));
+
+    const csv = sections.join('\n');
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="swis_report_${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.send(csv);
+  });
+
+  // --- Export: Equity Report CSV ---
+  app.get('/api/export/equity/csv', requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const filters: any = {};
+    if (req.query.dateFrom) filters.dateFrom = req.query.dateFrom;
+    if (req.query.dateTo) filters.dateTo = req.query.dateTo;
+
+    const data = await storage.getEquityReport(filters);
+    const sections: string[] = [];
+
+    sections.push(`School Insight - Equity Report Export`);
+    sections.push(`Generated: ${new Date().toLocaleDateString()}`);
+    sections.push(`For CA LCAP Reporting`);
+    sections.push(``);
+
+    sections.push(`--- Disproportionality by Race/Ethnicity ---`);
+    sections.push(`Ethnicity,Referral Count,Student Count,Rate per Student`);
+    data.byEthnicity.forEach((r: any) => sections.push(`${r.ethnicity},${r.referralCount},${r.studentCount},${r.rate.toFixed(2)}`));
+    sections.push(``);
+
+    sections.push(`--- Disproportionality by Gender ---`);
+    sections.push(`Gender,Referral Count,Student Count,Rate per Student`);
+    data.byGender.forEach((r: any) => sections.push(`${r.gender},${r.referralCount},${r.studentCount},${r.rate.toFixed(2)}`));
+    sections.push(``);
+
+    sections.push(`--- Disproportionality by IEP Status ---`);
+    sections.push(`IEP Status,Referral Count,Student Count,Rate per Student`);
+    data.byIep.forEach((r: any) => sections.push(`${r.iepStatus ? 'IEP' : 'No IEP'},${r.referralCount},${r.studentCount},${r.rate.toFixed(2)}`));
+    sections.push(``);
+
+    sections.push(`--- Disproportionality by Grade Level ---`);
+    sections.push(`Grade,Referral Count,Student Count,Rate per Student`);
+    data.byGrade.forEach((r: any) => sections.push(`Grade ${r.grade},${r.referralCount},${r.studentCount},${r.rate.toFixed(2)}`));
+
+    const csv = sections.join('\n');
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="equity_report_${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.send(csv);
+  });
+
+  // --- Export: SWIS Report PDF ---
+  app.get('/api/export/swis/pdf', requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const filters: any = {};
+    if (req.query.dateFrom) filters.dateFrom = req.query.dateFrom;
+    if (req.query.dateTo) filters.dateTo = req.query.dateTo;
+    if (req.query.grade) filters.grade = Number(req.query.grade);
+    if (req.query.location) filters.location = req.query.location;
+    if (req.query.type) filters.type = req.query.type;
+    if (req.query.motivation) filters.motivation = req.query.motivation;
+
+    const data = await storage.getSwisAnalytics(filters);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="swis_report_${new Date().toISOString().slice(0, 10)}.pdf"`);
+
+    const doc = new PDFDocument({ size: 'LETTER', margin: 50 });
+    doc.pipe(res);
+
+    doc.fontSize(20).text('SWIS Report', { align: 'center' });
+    doc.fontSize(10).text(`Generated: ${new Date().toLocaleDateString()}`, { align: 'center' });
+    doc.moveDown();
+
+    doc.fontSize(12).text(`Total Referrals: ${data.totalReferrals}`);
+    doc.text(`Average Per School Day: ${data.avgPerSchoolDay}`);
+    doc.moveDown();
+
+    const addTable = (title: string, headers: string[], rows: string[][]) => {
+      doc.fontSize(14).text(title, { underline: true });
+      doc.moveDown(0.5);
+      doc.fontSize(9);
+      const colWidth = (doc.page.width - 100) / headers.length;
+      let y = doc.y;
+      headers.forEach((h, i) => {
+        doc.text(h, 50 + i * colWidth, y, { width: colWidth, continued: false });
+      });
+      doc.moveDown(0.3);
+      doc.moveTo(50, doc.y).lineTo(doc.page.width - 50, doc.y).stroke();
+      doc.moveDown(0.3);
+      rows.forEach(row => {
+        if (doc.y > doc.page.height - 80) {
+          doc.addPage();
+        }
+        y = doc.y;
+        row.forEach((cell, i) => {
+          doc.text(cell, 50 + i * colWidth, y, { width: colWidth, continued: false });
+        });
+        doc.moveDown(0.2);
+      });
+      doc.moveDown();
+    };
+
+    addTable('Referrals by Problem Behavior', ['Behavior', 'Count'],
+      data.byBehavior.map((r: any) => [r.type, String(r.count)]));
+
+    addTable('Referrals by Location', ['Location', 'Count'],
+      data.byLocation.map((r: any) => [r.location, String(r.count)]));
+
+    addTable('Referrals by Time of Day', ['Time of Day', 'Count'],
+      data.byTimeOfDay.map((r: any) => [r.timeOfDay, String(r.count)]));
+
+    addTable('Referrals by Day of Week', ['Day', 'Count'],
+      data.byDayOfWeek.map((r: any) => [r.dayName, String(r.count)]));
+
+    addTable('Referrals by Motivation', ['Motivation', 'Count'],
+      data.byMotivation.map((r: any) => [r.motivation, String(r.count)]));
+
+    addTable('Monthly Trend', ['Month', 'Count'],
+      data.byMonth.map((r: any) => [r.month, String(r.count)]));
+
+    addTable('Top Students', ['Student', 'Grade', 'Count'],
+      data.topStudents.map((r: any) => [`${r.lastName}, ${r.firstName}`, String(r.grade), String(r.count)]));
+
+    doc.end();
+  });
+
+  // --- Export: Equity Report PDF ---
+  app.get('/api/export/equity/pdf', requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const filters: any = {};
+    if (req.query.dateFrom) filters.dateFrom = req.query.dateFrom;
+    if (req.query.dateTo) filters.dateTo = req.query.dateTo;
+
+    const data = await storage.getEquityReport(filters);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="equity_report_${new Date().toISOString().slice(0, 10)}.pdf"`);
+
+    const doc = new PDFDocument({ size: 'LETTER', margin: 50 });
+    doc.pipe(res);
+
+    doc.fontSize(20).text('Equity Report', { align: 'center' });
+    doc.fontSize(10).text(`Generated: ${new Date().toLocaleDateString()}`, { align: 'center' });
+    doc.fontSize(10).text('For CA LCAP Reporting', { align: 'center' });
+    doc.moveDown();
+
+    const addTable = (title: string, headers: string[], rows: string[][]) => {
+      doc.fontSize(14).text(title, { underline: true });
+      doc.moveDown(0.5);
+      doc.fontSize(9);
+      const colWidth = (doc.page.width - 100) / headers.length;
+      let y = doc.y;
+      headers.forEach((h, i) => {
+        doc.text(h, 50 + i * colWidth, y, { width: colWidth, continued: false });
+      });
+      doc.moveDown(0.3);
+      doc.moveTo(50, doc.y).lineTo(doc.page.width - 50, doc.y).stroke();
+      doc.moveDown(0.3);
+      rows.forEach(row => {
+        if (doc.y > doc.page.height - 80) {
+          doc.addPage();
+        }
+        y = doc.y;
+        row.forEach((cell, i) => {
+          doc.text(cell, 50 + i * colWidth, y, { width: colWidth, continued: false });
+        });
+        doc.moveDown(0.2);
+      });
+      doc.moveDown();
+    };
+
+    addTable('Disproportionality by Race/Ethnicity', ['Ethnicity', 'Referrals', 'Students', 'Rate'],
+      data.byEthnicity.map((r: any) => [r.ethnicity, String(r.referralCount), String(r.studentCount), r.rate.toFixed(2)]));
+
+    addTable('Disproportionality by Gender', ['Gender', 'Referrals', 'Students', 'Rate'],
+      data.byGender.map((r: any) => [r.gender, String(r.referralCount), String(r.studentCount), r.rate.toFixed(2)]));
+
+    addTable('Disproportionality by IEP Status', ['IEP Status', 'Referrals', 'Students', 'Rate'],
+      data.byIep.map((r: any) => [r.iepStatus ? 'IEP' : 'No IEP', String(r.referralCount), String(r.studentCount), r.rate.toFixed(2)]));
+
+    addTable('Disproportionality by Grade Level', ['Grade', 'Referrals', 'Students', 'Rate'],
+      data.byGrade.map((r: any) => [`Grade ${r.grade}`, String(r.referralCount), String(r.studentCount), r.rate.toFixed(2)]));
+
+    doc.end();
   });
 
   // --- Positive Behaviors ---

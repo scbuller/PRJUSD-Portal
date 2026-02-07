@@ -52,6 +52,9 @@ import {
   Shield,
   AlertTriangle,
   X,
+  Download,
+  FileText,
+  FileSpreadsheet,
 } from "lucide-react";
 
 const CHART_COLORS = [
@@ -142,6 +145,12 @@ export default function SwisAnalytics() {
 
   const hasActiveFilters = Object.values(activeFilters).some(v => v !== "");
 
+  const handleExport = (type: 'swis' | 'equity', format: 'csv' | 'pdf') => {
+    const qs = buildQueryString(activeFilters);
+    const url = `/api/export/${type}/${format}${qs}`;
+    window.open(url, '_blank');
+  };
+
   if (loadingProfile) {
     return (
       <Layout>
@@ -172,13 +181,23 @@ export default function SwisAnalytics() {
   return (
     <Layout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-display font-bold text-foreground" data-testid="text-page-title">
-            SWIS Reports
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Analyze referral patterns using SWIS-style reports with drill-down filtering.
-          </p>
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h1 className="text-3xl font-display font-bold text-foreground" data-testid="text-page-title">
+              SWIS Reports
+            </h1>
+            <p className="text-muted-foreground mt-1">
+              Analyze referral patterns using SWIS-style reports with drill-down filtering.
+            </p>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <Button variant="outline" size="sm" onClick={() => handleExport('swis', 'csv')} data-testid="button-export-swis-csv">
+              <FileSpreadsheet className="h-4 w-4 mr-1.5" /> Export CSV
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => handleExport('swis', 'pdf')} data-testid="button-export-swis-pdf">
+              <FileText className="h-4 w-4 mr-1.5" /> Export PDF
+            </Button>
+          </div>
         </div>
 
         {swisData && (
@@ -526,14 +545,24 @@ export default function SwisAnalytics() {
           {profile?.role === 'district_admin' && (
             <TabsContent value="equity" className="space-y-6">
               <Card className="p-4 bg-muted/30">
-                <div className="flex items-start gap-3">
-                  <Shield className="h-5 w-5 text-primary mt-0.5" />
-                  <div>
-                    <h3 className="font-display font-bold text-sm">Equity Report</h3>
-                    <p className="text-sm text-muted-foreground">
-                      This report analyzes whether all student groups are referred and disciplined at equitable rates.
-                      A "rate" greater than 1.0 means a group is referred more often than average per student.
-                    </p>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <Shield className="h-5 w-5 text-primary mt-0.5" />
+                    <div>
+                      <h3 className="font-display font-bold text-sm">Equity Report</h3>
+                      <p className="text-sm text-muted-foreground">
+                        This report analyzes whether all student groups are referred and disciplined at equitable rates.
+                        A "rate" greater than 1.0 means a group is referred more often than average per student.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 flex-shrink-0">
+                    <Button variant="outline" size="sm" onClick={() => handleExport('equity', 'csv')} data-testid="button-export-equity-csv">
+                      <FileSpreadsheet className="h-4 w-4 mr-1.5" /> CSV
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => handleExport('equity', 'pdf')} data-testid="button-export-equity-pdf">
+                      <FileText className="h-4 w-4 mr-1.5" /> PDF
+                    </Button>
                   </div>
                 </div>
               </Card>
