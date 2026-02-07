@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/use-profile";
+import { useTheme } from "@/components/ThemeProvider";
 import logoFull from "@assets/PRJUSD_Window_Color_Tagline_1770432785873.png";
 import {
   LayoutDashboard,
@@ -23,6 +24,8 @@ import {
   CalendarDays,
   Settings,
   ListTodo,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,11 +35,13 @@ import {
 } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user, logout } = useAuth();
   const { data: profile } = useProfile();
+  const { theme, toggleTheme } = useTheme();
 
   const isTeacher = profile?.role === 'teacher';
   const isOffice = profile?.role === 'office';
@@ -155,35 +160,72 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Mobile Header & Content */}
+      {/* Main content area */}
       <div className="flex-1 md:ml-64 flex flex-col min-h-screen">
-        <header className="md:hidden sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-md px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <img src={logoFull} alt="PRJUSD Logo" className="h-10 object-contain" data-testid="img-mobile-logo" />
-            <h1 className="font-display font-bold">Portal</h1>
+        {/* Top header bar - always visible */}
+        <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-md px-4 py-2 flex items-center justify-between gap-2">
+          {/* Mobile: logo + menu trigger */}
+          <div className="flex items-center gap-2 md:hidden">
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" data-testid="button-mobile-menu">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-64 p-6">
+                <div className="flex flex-col h-full">
+                  <div className="mb-8">
+                    <h2 className="font-display font-bold text-xl mb-1">Menu</h2>
+                    <Separator />
+                  </div>
+                  <Navigation />
+                  <div className="mt-auto pt-6 border-t border-border">
+                    <Button variant="ghost" className="w-full justify-start text-muted-foreground" onClick={() => logout()} data-testid="button-mobile-logout">
+                      <LogOut className="h-4 w-4 mr-2" />
+                      Log Out
+                    </Button>
+                  </div>
+                </div>
+              </SheetContent>
+            </Sheet>
+            <img src={logoFull} alt="PRJUSD Logo" className="h-8 object-contain" data-testid="img-mobile-logo" />
           </div>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <Menu className="h-6 w-6" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-64 p-6">
-              <div className="flex flex-col h-full">
-                <div className="mb-8">
-                  <h2 className="font-display font-bold text-xl mb-1">Menu</h2>
-                  <Separator />
-                </div>
-                <Navigation />
-                <div className="mt-auto pt-6">
-                  <Button variant="ghost" className="w-full justify-start text-destructive" onClick={() => logout()}>
-                    <LogOut className="h-4 w-4 mr-2" />
-                    Log Out
-                  </Button>
-                </div>
-              </div>
-            </SheetContent>
-          </Sheet>
+
+          {/* Desktop: spacer on left */}
+          <div className="hidden md:block" />
+
+          {/* Right side: user info + theme toggle + logout */}
+          <div className="flex items-center gap-1">
+            <span className="text-sm text-muted-foreground mr-2 hidden sm:inline truncate max-w-[200px]" data-testid="text-header-username">
+              {user?.firstName} {user?.lastName}
+            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={toggleTheme}
+                  data-testid="button-theme-toggle"
+                >
+                  {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{theme === "dark" ? "Light mode" : "Dark mode"}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => logout()}
+                  data-testid="button-header-logout"
+                >
+                  <LogOut className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Log out</TooltipContent>
+            </Tooltip>
+          </div>
         </header>
 
         <main className="flex-1 p-4 md:p-8 max-w-7xl mx-auto w-full animate-in fade-in duration-500">
