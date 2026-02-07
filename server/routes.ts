@@ -4,7 +4,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
-import { insertDeviceSchema, insertAupSignatureSchema, insertInsurancePlanSchema, insertCustomRoleSchema, insertItSiteSchema, insertItRoomSchema, insertItUserSchema, insertAssetSchema, insertAssetCustomFieldDefinitionSchema, insertAssetCustomFieldValueSchema, insertAssetTimelineEventSchema, insertAssetFileSchema, insertAssetLinkSchema, insertAssetScheduleSchema, insertAssetTagHistorySchema, insertAssetRoomHistorySchema, insertDuplicateAssetTagLogSchema, insertItTicketSchema, insertTicketApprovalSchema, insertTicketFollowerSchema, insertTicketTimelineEntrySchema, insertTicketEmailSchema, insertPartsLaborSchema, insertSlaConfigSchema, insertFineSchema, insertFinePaymentSchema, insertFineAdjustmentSchema, insertTimeEntrySchema, insertMileageEntrySchema, insertAuditSessionSchema, insertAuditScanSchema, insertAuditLogSchema, insertSyncConfigSchema, insertInsurancePolicySchema, insertAupTemplateSchema, insertItAupSignatureSchema, insertDeviceAssignmentSchema, insertBatchSessionSchema, insertClassroomLoanerSchema, insertZoomMeetingSchema, insertZoomChatMessageSchema, insertZoomPhoneLogSchema, insertItCalendarEventSchema, insertRoomReservationSchema, insertComplianceReviewSchema, insertFundingRestrictionSchema } from "@shared/schema";
+import { insertDeviceSchema, insertAupSignatureSchema, insertInsurancePlanSchema, insertCustomRoleSchema, insertItSiteSchema, insertItRoomSchema, insertItUserSchema, insertAssetSchema, insertAssetCustomFieldDefinitionSchema, insertAssetCustomFieldValueSchema, insertAssetTimelineEventSchema, insertAssetFileSchema, insertAssetLinkSchema, insertAssetScheduleSchema, insertAssetTagHistorySchema, insertAssetRoomHistorySchema, insertDuplicateAssetTagLogSchema, insertItTicketSchema, insertTicketApprovalSchema, insertTicketFollowerSchema, insertTicketTimelineSchema, insertTicketEmailSchema, insertPartsLaborSchema, insertSlaConfigSchema, insertFineSchema, insertFinePaymentSchema, insertFineAdjustmentSchema, insertTimeEntrySchema, insertMileageEntrySchema, insertAuditSessionSchema, insertAuditScanSchema, insertAuditLogSchema, insertSyncConfigSchema, insertInsurancePolicySchema, insertAupTemplateSchema, insertItAupSignatureSchema, insertDeviceAssignmentSchema, insertBatchSessionSchema, insertClassroomLoanerSchema, insertZoomMeetingSchema, insertZoomChatMessageSchema, insertZoomPhoneLogSchema, insertItCalendarEventSchema, insertRoomReservationSchema, insertComplianceReviewSchema, insertFundingRestrictionSchema } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import PDFDocument from "pdfkit";
 import multer from "multer";
@@ -2458,7 +2458,7 @@ export async function registerRoutes(
   app.post('/api/it/tickets/:id/timeline', requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const input = insertTicketTimelineEntrySchema.parse({ ...req.body, ticketId: Number(req.params.id), authorUserId: userId, authorName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+      const input = insertTicketTimelineSchema.parse({ ...req.body, ticketId: Number(req.params.id), authorUserId: userId, authorName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
       const entry = await storage.createTicketTimelineEntry(input);
       res.status(201).json(entry);
     } catch (err) {
