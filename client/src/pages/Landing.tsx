@@ -2,9 +2,10 @@ import { useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { School, ShieldCheck, BarChart3, Users } from "lucide-react";
+import { ShieldCheck, BarChart3, Users } from "lucide-react";
 import { motion } from "framer-motion";
 import heroStudentsImg from "@assets/images/hero-students.png";
+import logoImg from "@assets/IT_LOGO_1770427546154.png";
 
 export default function Landing() {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -24,7 +25,7 @@ export default function Landing() {
       <nav className="border-b border-border/50 backdrop-blur-md sticky top-0 z-50 bg-background/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <School className="h-8 w-8 text-primary" />
+            <img src={logoImg} alt="PRJUSD Logo" className="h-10 w-10 object-contain" />
             <span className="font-display font-bold text-xl tracking-tight">PRJUSD Portal</span>
           </div>
           <a href="/api/login">
