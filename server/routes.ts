@@ -656,6 +656,290 @@ export async function registerRoutes(
     res.json({ count: toExport.length });
   });
 
+  // --- Hall Passes ---
+  app.get(api.hallPasses.active.path, requireAuth, async (req: any, res) => {
+    const passes = await storage.getActiveHallPasses();
+    res.json(passes);
+  });
+
+  app.get(api.hallPasses.list.path, requireAuth, async (req: any, res) => {
+    const filters: any = {};
+    if (req.query.studentId) filters.studentId = Number(req.query.studentId);
+    if (req.query.status) filters.status = req.query.status;
+    const passes = await storage.getHallPasses(filters);
+    res.json(passes);
+  });
+
+  app.post(api.hallPasses.create.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    try {
+      const input = api.hallPasses.create.input.parse(req.body);
+      const conflict = await storage.checkNoContactConflict(input.studentId);
+      if (conflict.hasConflict) {
+        const deniedPass = await storage.denyHallPass({ ...input, issuedBy: userId, denialReason: `No-contact conflict with ${conflict.conflictStudentName}` });
+        const alert = await storage.createNoContactAlert({
+          noContactPairId: conflict.pairId!,
+          hallPassId: deniedPass.id,
+          triggerStudentId: input.studentId,
+          conflictStudentId: conflict.conflictStudentId!,
+        });
+        return res.json({ denied: true, reason: `No-contact conflict with ${conflict.conflictStudentName}`, pass: deniedPass, alert });
+      }
+      const pass = await storage.createHallPass({ ...input, issuedBy: userId });
+      res.status(201).json(pass);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.patch(api.hallPasses.return.path, requireAuth, async (req: any, res) => {
+    const pass = await storage.returnHallPass(Number(req.params.id));
+    res.json(pass);
+  });
+
+  // --- No-Contact Pairs ---
+  app.get(api.noContact.alerts.path, requireAuth, async (req: any, res) => {
+    const alerts = await storage.getNoContactAlerts();
+    res.json(alerts);
+  });
+
+  app.patch(api.noContact.acknowledgeAlert.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const alert = await storage.acknowledgeNoContactAlert(Number(req.params.id), userId);
+    res.json(alert);
+  });
+
+  app.get(api.noContact.list.path, requireAuth, async (req: any, res) => {
+    const pairs = await storage.getNoContactPairs();
+    res.json(pairs);
+  });
+
+  app.post(api.noContact.create.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+    try {
+      const input = api.noContact.create.input.parse(req.body);
+      const pair = await storage.createNoContactPair({ ...input, createdBy: userId });
+      res.status(201).json(pair);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.patch(api.noContact.deactivate.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+    const pair = await storage.deactivateNoContactPair(Number(req.params.id));
+    res.json(pair);
+  });
+
+  // --- Rewards ---
+  app.get(api.rewards.catalog.path, requireAuth, async (req: any, res) => {
+    const items = await storage.getRewardsCatalog();
+    res.json(items);
+  });
+
+  app.post(api.rewards.createItem.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+    try {
+      const input = api.rewards.createItem.input.parse(req.body);
+      const item = await storage.createRewardItem({ ...input, createdBy: userId });
+      res.status(201).json(item);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.patch(api.rewards.updateItem.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+    const { name, description, pointCost, category, quantityAvailable, isActive } = req.body;
+    const updates: any = {};
+    if (name !== undefined) updates.name = name;
+    if (description !== undefined) updates.description = description;
+    if (pointCost !== undefined) updates.pointCost = Number(pointCost);
+    if (category !== undefined) updates.category = category;
+    if (quantityAvailable !== undefined) updates.quantityAvailable = Number(quantityAvailable);
+    if (isActive !== undefined) updates.isActive = isActive;
+    const item = await storage.updateRewardItem(Number(req.params.id), updates);
+    res.json(item);
+  });
+
+  app.get(api.rewards.balance.path, requireAuth, async (req: any, res) => {
+    const balance = await storage.getStudentPointBalance(Number(req.params.studentId));
+    res.json({ balance });
+  });
+
+  app.get(api.rewards.redemptions.path, requireAuth, async (req: any, res) => {
+    const filters: any = {};
+    if (req.query.studentId) filters.studentId = Number(req.query.studentId);
+    const redemptions = await storage.getRewardsRedemptions(filters);
+    res.json(redemptions);
+  });
+
+  app.post(api.rewards.redeem.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    try {
+      const input = api.rewards.redeem.input.parse(req.body);
+      const balance = await storage.getStudentPointBalance(input.studentId);
+      if (balance < input.pointsSpent) {
+        return res.status(400).json({ message: "Insufficient points balance" });
+      }
+      const redemption = await storage.createRewardsRedemption({ ...input, redeemedBy: userId });
+      res.status(201).json(redemption);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  // --- SEL Check-Ins ---
+  app.get(api.sel.list.path, requireAuth, async (req: any, res) => {
+    const filters: any = {};
+    if (req.query.studentId) filters.studentId = Number(req.query.studentId);
+    if (req.query.needsFollowUp === 'true') filters.needsFollowUp = true;
+    const checkins = await storage.getSelCheckins(filters);
+    res.json(checkins);
+  });
+
+  app.post(api.sel.create.path, requireAuth, async (req: any, res) => {
+    try {
+      const input = api.sel.create.input.parse(req.body);
+      const checkin = await storage.createSelCheckin(input);
+      res.status(201).json(checkin);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.patch(api.sel.update.path, requireAuth, async (req: any, res) => {
+    const { followUpNotes, needsFollowUp, followUpBy } = req.body;
+    const updates: any = {};
+    if (followUpNotes !== undefined) updates.followUpNotes = followUpNotes;
+    if (needsFollowUp !== undefined) updates.needsFollowUp = needsFollowUp;
+    if (followUpBy !== undefined) updates.followUpBy = followUpBy;
+    const checkin = await storage.updateSelCheckin(Number(req.params.id), updates);
+    res.json(checkin);
+  });
+
+  // --- Attendance ---
+  app.get(api.attendance.summary.path, requireAuth, async (req: any, res) => {
+    const summary = await storage.getAttendanceSummary();
+    res.json(summary);
+  });
+
+  app.get(api.attendance.list.path, requireAuth, async (req: any, res) => {
+    const filters: any = {};
+    if (req.query.studentId) filters.studentId = Number(req.query.studentId);
+    if (req.query.date) filters.date = req.query.date;
+    if (req.query.status) filters.status = req.query.status;
+    const records = await storage.getAttendanceRecords(filters);
+    res.json(records);
+  });
+
+  app.post(api.attendance.create.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    try {
+      const input = api.attendance.create.input.parse(req.body);
+      const record = await storage.createAttendanceRecord({ ...input, recordedBy: userId });
+      res.status(201).json(record);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  // --- Announcements ---
+  app.get(api.announcements.list.path, requireAuth, async (req: any, res) => {
+    const filters: any = {};
+    if (req.query.isActive === 'true') filters.isActive = true;
+    const announcements = await storage.getAnnouncements(filters);
+    res.json(announcements);
+  });
+
+  app.post(api.announcements.create.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+    try {
+      const input = api.announcements.create.input.parse(req.body);
+      const announcement = await storage.createAnnouncement({ ...input, authorId: userId });
+      res.status(201).json(announcement);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.patch(api.announcements.update.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+    const announcement = await storage.updateAnnouncement(Number(req.params.id), req.body);
+    res.json(announcement);
+  });
+
+  // --- Events ---
+  app.get(api.events.list.path, requireAuth, async (req: any, res) => {
+    const events = await storage.getEvents();
+    res.json(events);
+  });
+
+  app.post(api.events.create.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+    try {
+      const input = api.events.create.input.parse(req.body);
+      const event = await storage.createEvent({ ...input, createdBy: userId });
+      res.status(201).json(event);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.get(api.events.checkins.path, requireAuth, async (req: any, res) => {
+    const checkins = await storage.getEventCheckins(Number(req.params.eventId));
+    res.json(checkins);
+  });
+
+  app.post(api.events.checkin.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    try {
+      const eventId = Number(req.params.eventId);
+      const input = api.events.checkin.input.parse(req.body);
+      const checkin = await storage.createEventCheckin({ ...input, eventId, checkedInBy: userId });
+      res.status(201).json(checkin);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
   // Seed Data
   await seedDatabase();
 

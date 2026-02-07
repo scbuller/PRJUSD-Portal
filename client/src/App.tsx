@@ -18,6 +18,13 @@ import StudentProfile from "@/pages/StudentProfile";
 import PositiveBehaviors from "@/pages/PositiveBehaviors";
 import CicoTracking from "@/pages/CicoTracking";
 import AtRiskAlerts from "@/pages/AtRiskAlerts";
+import Attendance from "@/pages/Attendance";
+import HallPasses from "@/pages/HallPasses";
+import RewardsStore from "@/pages/RewardsStore";
+import SelCheckins from "@/pages/SelCheckins";
+import Announcements from "@/pages/Announcements";
+import EventCheckin from "@/pages/EventCheckin";
+import NoContact from "@/pages/NoContact";
 import NotFound from "@/pages/NotFound";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -73,6 +80,27 @@ function Router() {
       </Route>
       <Route path="/analytics">
         <ProtectedRoute component={SwisAnalytics} />
+      </Route>
+      <Route path="/attendance">
+        <ProtectedRoute component={Attendance} />
+      </Route>
+      <Route path="/no-contact">
+        <ProtectedRoute component={NoContact} />
+      </Route>
+      <Route path="/hall-passes">
+        <ProtectedRoute component={HallPasses} />
+      </Route>
+      <Route path="/rewards">
+        <ProtectedRoute component={RewardsStore} />
+      </Route>
+      <Route path="/sel-checkins">
+        <ProtectedRoute component={SelCheckins} />
+      </Route>
+      <Route path="/announcements">
+        <ProtectedRoute component={Announcements} />
+      </Route>
+      <Route path="/events">
+        <ProtectedRoute component={EventCheckin} />
       </Route>
       <Route path="/aeries">
         <ProtectedRoute component={AeriesIntegration} />

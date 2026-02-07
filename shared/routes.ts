@@ -9,6 +9,15 @@ import {
   insertPositiveBehaviorSchema,
   insertCicoPlanSchema,
   insertCicoDailyReportSchema,
+  insertHallPassSchema,
+  insertNoContactPairSchema,
+  insertRewardsCatalogSchema,
+  insertRewardsRedemptionSchema,
+  insertSelCheckinSchema,
+  insertAttendanceRecordSchema,
+  insertAnnouncementSchema,
+  insertEventSchema,
+  insertEventCheckinSchema,
   students,
   incidents,
   interventions,
@@ -17,11 +26,27 @@ import {
   positiveBehaviors,
   cicoPlans,
   cicoDailyReports,
+  hallPasses,
+  noContactPairs,
+  noContactAlerts,
+  rewardsCatalog,
+  rewardsRedemptions,
+  selCheckins,
+  attendanceRecords,
+  announcements,
+  events,
+  eventCheckins,
   incidentTypeEnum,
   interventionTypeEnum,
   pbisExpectationEnum,
   cicoStatusEnum,
-  consequenceStatusEnum
+  consequenceStatusEnum,
+  passStatusEnum,
+  passDestinationEnum,
+  moodScaleEnum,
+  attendanceStatusEnum,
+  announcementPriorityEnum,
+  eventTypeEnum
 } from './schema';
 
 export const errorSchemas = {
@@ -345,6 +370,183 @@ export const api = {
           hasIntervention: z.boolean(),
         })),
       },
+    },
+  },
+
+  // Hall Passes
+  hallPasses: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/hall-passes' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+    active: {
+      method: 'GET' as const,
+      path: '/api/hall-passes/active' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/hall-passes' as const,
+      input: insertHallPassSchema,
+      responses: { 201: z.any(), 400: errorSchemas.validation },
+    },
+    return: {
+      method: 'PATCH' as const,
+      path: '/api/hall-passes/:id/return' as const,
+      responses: { 200: z.any() },
+    },
+  },
+
+  // No-Contact Safety
+  noContact: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/no-contact' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/no-contact' as const,
+      input: insertNoContactPairSchema,
+      responses: { 201: z.any(), 400: errorSchemas.validation },
+    },
+    deactivate: {
+      method: 'PATCH' as const,
+      path: '/api/no-contact/:id/deactivate' as const,
+      responses: { 200: z.any() },
+    },
+    alerts: {
+      method: 'GET' as const,
+      path: '/api/no-contact/alerts' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+    acknowledgeAlert: {
+      method: 'PATCH' as const,
+      path: '/api/no-contact/alerts/:id/acknowledge' as const,
+      responses: { 200: z.any() },
+    },
+  },
+
+  // Rewards Store
+  rewards: {
+    catalog: {
+      method: 'GET' as const,
+      path: '/api/rewards/catalog' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+    createItem: {
+      method: 'POST' as const,
+      path: '/api/rewards/catalog' as const,
+      input: insertRewardsCatalogSchema,
+      responses: { 201: z.any(), 400: errorSchemas.validation },
+    },
+    updateItem: {
+      method: 'PATCH' as const,
+      path: '/api/rewards/catalog/:id' as const,
+      responses: { 200: z.any() },
+    },
+    redemptions: {
+      method: 'GET' as const,
+      path: '/api/rewards/redemptions' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+    redeem: {
+      method: 'POST' as const,
+      path: '/api/rewards/redemptions' as const,
+      input: insertRewardsRedemptionSchema,
+      responses: { 201: z.any(), 400: errorSchemas.validation },
+    },
+    balance: {
+      method: 'GET' as const,
+      path: '/api/rewards/balance/:studentId' as const,
+      responses: { 200: z.object({ balance: z.number() }) },
+    },
+  },
+
+  // SEL Check-Ins
+  sel: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/sel-checkins' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/sel-checkins' as const,
+      input: insertSelCheckinSchema,
+      responses: { 201: z.any(), 400: errorSchemas.validation },
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/sel-checkins/:id' as const,
+      responses: { 200: z.any() },
+    },
+  },
+
+  // Attendance
+  attendance: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/attendance' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/attendance' as const,
+      input: insertAttendanceRecordSchema,
+      responses: { 201: z.any(), 400: errorSchemas.validation },
+    },
+    summary: {
+      method: 'GET' as const,
+      path: '/api/attendance/summary' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+  },
+
+  // Announcements
+  announcements: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/announcements' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/announcements' as const,
+      input: insertAnnouncementSchema,
+      responses: { 201: z.any(), 400: errorSchemas.validation },
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/announcements/:id' as const,
+      responses: { 200: z.any() },
+    },
+  },
+
+  // Events
+  events: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/events' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/events' as const,
+      input: insertEventSchema,
+      responses: { 201: z.any(), 400: errorSchemas.validation },
+    },
+    checkins: {
+      method: 'GET' as const,
+      path: '/api/events/:eventId/checkins' as const,
+      responses: { 200: z.array(z.any()) },
+    },
+    checkin: {
+      method: 'POST' as const,
+      path: '/api/events/:eventId/checkins' as const,
+      input: insertEventCheckinSchema.omit({ eventId: true }),
+      responses: { 201: z.any(), 400: errorSchemas.validation },
     },
   },
 

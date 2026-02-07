@@ -15,7 +15,13 @@ import {
   BarChart3,
   Star,
   ClipboardCheck,
-  ShieldAlert
+  ShieldAlert,
+  DoorOpen,
+  Gift,
+  Heart,
+  CalendarCheck,
+  Megaphone,
+  CalendarDays
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,6 +82,14 @@ export function Layout({ children }: { children: ReactNode }) {
           {isDistrict && <NavItem href="/aeries" icon={Database} label="Aeries SIS" />}
         </>
       )}
+
+      <NavItem href="/no-contact" icon={ShieldAlert} label="No-Contact Safety" />
+      <NavItem href="/hall-passes" icon={DoorOpen} label="Hall Passes" />
+      <NavItem href="/rewards" icon={Gift} label="Rewards Store" />
+      <NavItem href="/sel-checkins" icon={Heart} label="SEL Check-Ins" />
+      <NavItem href="/attendance" icon={CalendarCheck} label="Attendance" />
+      <NavItem href="/announcements" icon={Megaphone} label="Announcements" />
+      <NavItem href="/events" icon={CalendarDays} label="Events" />
     </div>
   );
 

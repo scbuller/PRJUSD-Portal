@@ -48,6 +48,27 @@ export const pbisExpectationEnum = pgEnum('pbis_expectation', [
 // CICO plan status
 export const cicoStatusEnum = pgEnum('cico_status', ['active', 'completed', 'paused']);
 
+// Hall pass status
+export const passStatusEnum = pgEnum('pass_status', ['active', 'returned', 'expired', 'denied']);
+
+// Hall pass destination
+export const passDestinationEnum = pgEnum('pass_destination', [
+  'restroom', 'office', 'nurse', 'counselor', 'library', 'water_fountain',
+  'locker', 'other_classroom', 'gym', 'cafeteria', 'other'
+]);
+
+// SEL mood scale
+export const moodScaleEnum = pgEnum('mood_scale', ['great', 'good', 'okay', 'struggling', 'crisis']);
+
+// Attendance status
+export const attendanceStatusEnum = pgEnum('attendance_status', ['present', 'absent', 'tardy', 'excused_absent', 'excused_tardy']);
+
+// Announcement priority
+export const announcementPriorityEnum = pgEnum('announcement_priority', ['low', 'normal', 'high', 'urgent']);
+
+// Event type
+export const eventTypeEnum = pgEnum('event_type', ['assembly', 'flex_period', 'activity', 'field_trip', 'meeting', 'other']);
+
 // Tables
 export const profiles = pgTable("profiles", {
   id: serial("id").primaryKey(),
@@ -163,6 +184,133 @@ export const cicoDailyReports = pgTable("cico_daily_reports", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Digital Hall Passes
+export const hallPasses = pgTable("hall_passes", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  issuedBy: varchar("issued_by").notNull(),
+  destination: passDestinationEnum("destination").notNull(),
+  destinationDetail: text("destination_detail"),
+  status: passStatusEnum("status").default('active').notNull(),
+  departedAt: timestamp("departed_at").defaultNow(),
+  expectedReturnMinutes: integer("expected_return_minutes").default(5),
+  returnedAt: timestamp("returned_at"),
+  denialReason: text("denial_reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// No-Contact Pairs (safety)
+export const noContactPairs = pgTable("no_contact_pairs", {
+  id: serial("id").primaryKey(),
+  studentId1: integer("student_id_1").notNull().references(() => students.id),
+  studentId2: integer("student_id_2").notNull().references(() => students.id),
+  reason: text("reason"),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// No-Contact Alerts (when violation attempted)
+export const noContactAlerts = pgTable("no_contact_alerts", {
+  id: serial("id").primaryKey(),
+  noContactPairId: integer("no_contact_pair_id").notNull().references(() => noContactPairs.id),
+  hallPassId: integer("hall_pass_id").references(() => hallPasses.id),
+  triggerStudentId: integer("trigger_student_id").notNull().references(() => students.id),
+  conflictStudentId: integer("conflict_student_id").notNull().references(() => students.id),
+  acknowledged: boolean("acknowledged").default(false),
+  acknowledgedBy: varchar("acknowledged_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// PBIS Rewards Catalog
+export const rewardsCatalog = pgTable("rewards_catalog", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  pointCost: integer("point_cost").notNull(),
+  category: text("category"),
+  quantityAvailable: integer("quantity_available"),
+  isActive: boolean("is_active").default(true).notNull(),
+  imageUrl: text("image_url"),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// PBIS Rewards Redemptions
+export const rewardsRedemptions = pgTable("rewards_redemptions", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  rewardId: integer("reward_id").notNull().references(() => rewardsCatalog.id),
+  pointsSpent: integer("points_spent").notNull(),
+  redeemedBy: varchar("redeemed_by").notNull(),
+  fulfilledAt: timestamp("fulfilled_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Social-Emotional Check-Ins
+export const selCheckins = pgTable("sel_checkins", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  mood: moodScaleEnum("mood").notNull(),
+  note: text("note"),
+  needsFollowUp: boolean("needs_follow_up").default(false),
+  followedUpBy: varchar("followed_up_by"),
+  followUpNotes: text("follow_up_notes"),
+  checkinDate: timestamp("checkin_date").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Attendance Records
+export const attendanceRecords = pgTable("attendance_records", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  recordDate: timestamp("record_date").notNull(),
+  period: integer("period"),
+  status: attendanceStatusEnum("status").notNull(),
+  minutesLate: integer("minutes_late"),
+  recordedBy: varchar("recorded_by").notNull(),
+  notes: text("notes"),
+  aeriesSynced: boolean("aeries_synced").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Announcements
+export const announcements = pgTable("announcements", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  priority: announcementPriorityEnum("priority").default('normal').notNull(),
+  authorId: varchar("author_id").notNull(),
+  targetRoles: text("target_roles"),
+  targetGrades: text("target_grades"),
+  expiresAt: timestamp("expires_at"),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Events
+export const events = pgTable("events", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  eventType: eventTypeEnum("event_type").notNull(),
+  location: text("location"),
+  startTime: timestamp("start_time").notNull(),
+  endTime: timestamp("end_time"),
+  targetGrades: text("target_grades"),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Event Check-Ins
+export const eventCheckins = pgTable("event_checkins", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => events.id),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  checkedInBy: varchar("checked_in_by"),
+  checkedInAt: timestamp("checked_in_at").defaultNow(),
+});
+
 // Relations
 export const profilesRelations = relations(profiles, ({ one }) => ({
   user: one(users, { fields: [profiles.userId], references: [users.id] }),
@@ -173,6 +321,10 @@ export const studentsRelations = relations(students, ({ many }) => ({
   interventions: many(interventions),
   positiveBehaviors: many(positiveBehaviors),
   cicoPlans: many(cicoPlans),
+  hallPasses: many(hallPasses),
+  rewardsRedemptions: many(rewardsRedemptions),
+  selCheckins: many(selCheckins),
+  attendanceRecords: many(attendanceRecords),
 }));
 
 export const incidentsRelations = relations(incidents, ({ one, many }) => ({
@@ -203,6 +355,39 @@ export const cicoDailyReportsRelations = relations(cicoDailyReports, ({ one }) =
   student: one(students, { fields: [cicoDailyReports.studentId], references: [students.id] }),
 }));
 
+export const hallPassesRelations = relations(hallPasses, ({ one }) => ({
+  student: one(students, { fields: [hallPasses.studentId], references: [students.id] }),
+  issuer: one(users, { fields: [hallPasses.issuedBy], references: [users.id] }),
+}));
+
+export const noContactPairsRelations = relations(noContactPairs, ({ one }) => ({
+  student1: one(students, { fields: [noContactPairs.studentId1], references: [students.id] }),
+  student2: one(students, { fields: [noContactPairs.studentId2], references: [students.id] }),
+  creator: one(users, { fields: [noContactPairs.createdBy], references: [users.id] }),
+}));
+
+export const rewardsRedemptionsRelations = relations(rewardsRedemptions, ({ one }) => ({
+  student: one(students, { fields: [rewardsRedemptions.studentId], references: [students.id] }),
+  reward: one(rewardsCatalog, { fields: [rewardsRedemptions.rewardId], references: [rewardsCatalog.id] }),
+}));
+
+export const selCheckinsRelations = relations(selCheckins, ({ one }) => ({
+  student: one(students, { fields: [selCheckins.studentId], references: [students.id] }),
+}));
+
+export const attendanceRecordsRelations = relations(attendanceRecords, ({ one }) => ({
+  student: one(students, { fields: [attendanceRecords.studentId], references: [students.id] }),
+}));
+
+export const eventsRelations = relations(events, ({ many }) => ({
+  checkins: many(eventCheckins),
+}));
+
+export const eventCheckinsRelations = relations(eventCheckins, ({ one }) => ({
+  event: one(events, { fields: [eventCheckins.eventId], references: [events.id] }),
+  student: one(students, { fields: [eventCheckins.studentId], references: [students.id] }),
+}));
+
 // Schemas
 export const insertAeriesConfigSchema = createInsertSchema(aeriesConfig).omit({ id: true, createdAt: true });
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
@@ -212,6 +397,15 @@ export const insertInterventionSchema = createInsertSchema(interventions).omit({
 export const insertPositiveBehaviorSchema = createInsertSchema(positiveBehaviors).omit({ id: true, createdAt: true, awardedBy: true }); // awardedBy handled by backend
 export const insertCicoPlanSchema = createInsertSchema(cicoPlans).omit({ id: true, createdAt: true, mentorId: true });
 export const insertCicoDailyReportSchema = createInsertSchema(cicoDailyReports).omit({ id: true, createdAt: true, totalPoints: true, maxPoints: true, percentScore: true, metGoal: true });
+export const insertHallPassSchema = createInsertSchema(hallPasses).omit({ id: true, createdAt: true, issuedBy: true, returnedAt: true, denialReason: true });
+export const insertNoContactPairSchema = createInsertSchema(noContactPairs).omit({ id: true, createdAt: true, createdBy: true });
+export const insertRewardsCatalogSchema = createInsertSchema(rewardsCatalog).omit({ id: true, createdAt: true, createdBy: true });
+export const insertRewardsRedemptionSchema = createInsertSchema(rewardsRedemptions).omit({ id: true, createdAt: true, redeemedBy: true, fulfilledAt: true });
+export const insertSelCheckinSchema = createInsertSchema(selCheckins).omit({ id: true, createdAt: true, followedUpBy: true, followUpNotes: true });
+export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords).omit({ id: true, createdAt: true, recordedBy: true, aeriesSynced: true });
+export const insertAnnouncementSchema = createInsertSchema(announcements).omit({ id: true, createdAt: true, authorId: true });
+export const insertEventSchema = createInsertSchema(events).omit({ id: true, createdAt: true, createdBy: true });
+export const insertEventCheckinSchema = createInsertSchema(eventCheckins).omit({ id: true, checkedInAt: true, checkedInBy: true });
 
 // Types
 export type Profile = typeof profiles.$inferSelect;
@@ -231,9 +425,35 @@ export type InsertCicoPlan = z.infer<typeof insertCicoPlanSchema>;
 export type CicoDailyReport = typeof cicoDailyReports.$inferSelect;
 export type InsertCicoDailyReport = z.infer<typeof insertCicoDailyReportSchema>;
 
+export type HallPass = typeof hallPasses.$inferSelect;
+export type InsertHallPass = z.infer<typeof insertHallPassSchema>;
+export type NoContactPair = typeof noContactPairs.$inferSelect;
+export type InsertNoContactPair = z.infer<typeof insertNoContactPairSchema>;
+export type NoContactAlert = typeof noContactAlerts.$inferSelect;
+export type RewardItem = typeof rewardsCatalog.$inferSelect;
+export type InsertRewardItem = z.infer<typeof insertRewardsCatalogSchema>;
+export type RewardsRedemption = typeof rewardsRedemptions.$inferSelect;
+export type InsertRewardsRedemption = z.infer<typeof insertRewardsRedemptionSchema>;
+export type SelCheckin = typeof selCheckins.$inferSelect;
+export type InsertSelCheckin = z.infer<typeof insertSelCheckinSchema>;
+export type AttendanceRecord = typeof attendanceRecords.$inferSelect;
+export type InsertAttendanceRecord = z.infer<typeof insertAttendanceRecordSchema>;
+export type Announcement = typeof announcements.$inferSelect;
+export type InsertAnnouncement = z.infer<typeof insertAnnouncementSchema>;
+export type Event = typeof events.$inferSelect;
+export type InsertEvent = z.infer<typeof insertEventSchema>;
+export type EventCheckin = typeof eventCheckins.$inferSelect;
+export type InsertEventCheckin = z.infer<typeof insertEventCheckinSchema>;
+
 // Custom Types for API
 export type IncidentWithStudent = Incident & { student: Student; reporter?: { firstName: string | null; lastName: string | null } };
 export type InterventionWithDetails = Intervention & { student: Student; incident?: Incident; staff?: { firstName: string | null; lastName: string | null } };
 export type PositiveBehaviorWithStudent = PositiveBehavior & { student: Student };
 export type CicoPlanWithStudent = CicoPlan & { student: Student };
 export type CicoDailyReportWithPlan = CicoDailyReport & { student: Student };
+export type HallPassWithStudent = HallPass & { student: Student; issuer?: { firstName: string | null; lastName: string | null } };
+export type NoContactPairWithStudents = NoContactPair & { student1: Student; student2: Student };
+export type SelCheckinWithStudent = SelCheckin & { student: Student };
+export type AttendanceRecordWithStudent = AttendanceRecord & { student: Student };
+export type RewardsRedemptionWithDetails = RewardsRedemption & { student: Student; reward: RewardItem };
+export type EventWithCheckins = Event & { checkinCount?: number };

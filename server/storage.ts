@@ -3,15 +3,26 @@ import { db } from "./db";
 import { 
   users, profiles, students, incidents, interventions, aeriesConfig, positiveBehaviors,
   cicoPlans, cicoDailyReports,
+  hallPasses, noContactPairs, noContactAlerts, rewardsCatalog, rewardsRedemptions,
+  selCheckins, attendanceRecords, announcements, events, eventCheckins,
   type User, type UpsertUser, type Profile, type InsertProfile,
   type Student, type InsertStudent, type Incident, type InsertIncident,
   type Intervention, type InsertIntervention,
   type AeriesConfig, type InsertAeriesConfig,
   type PositiveBehavior, type InsertPositiveBehavior,
   type CicoPlan, type InsertCicoPlan,
-  type CicoDailyReport, type InsertCicoDailyReport
+  type CicoDailyReport, type InsertCicoDailyReport,
+  type HallPass, type InsertHallPass,
+  type NoContactPair, type InsertNoContactPair, type NoContactAlert,
+  type RewardItem, type InsertRewardItem,
+  type RewardsRedemption, type InsertRewardsRedemption,
+  type SelCheckin, type InsertSelCheckin,
+  type AttendanceRecord, type InsertAttendanceRecord,
+  type Announcement, type InsertAnnouncement,
+  type Event, type InsertEvent,
+  type EventCheckin, type InsertEventCheckin
 } from "@shared/schema";
-import { eq, desc, and, count, sql, gte, lte } from "drizzle-orm";
+import { eq, desc, and, or, count, sql, gte, lte, sum } from "drizzle-orm";
 import { IAuthStorage } from "./replit_integrations/auth/storage";
 
 export interface SwisFilters {
@@ -114,6 +125,57 @@ export interface IStorage extends IAuthStorage {
   upsertAeriesConfig(config: InsertAeriesConfig): Promise<AeriesConfig>;
   updateStudentAeriesId(id: number, aeriesId: string): Promise<void>;
   updateIncidentAeriesId(id: number, aeriesIncidentId: number): Promise<void>;
+
+  // Hall Passes
+  getHallPasses(filters?: { studentId?: number; status?: string; issuedBy?: string }): Promise<(HallPass & { student: Student })[]>;
+  getActiveHallPasses(): Promise<(HallPass & { student: Student })[]>;
+  createHallPass(pass: InsertHallPass & { issuedBy: string }): Promise<HallPass>;
+  returnHallPass(id: number): Promise<HallPass>;
+  denyHallPass(pass: InsertHallPass & { issuedBy: string; denialReason: string }): Promise<HallPass>;
+
+  // No-Contact Pairs
+  getNoContactPairs(): Promise<(NoContactPair & { student1: Student; student2: Student })[]>;
+  createNoContactPair(pair: InsertNoContactPair & { createdBy: string }): Promise<NoContactPair>;
+  deactivateNoContactPair(id: number): Promise<NoContactPair>;
+  checkNoContactConflict(studentId: number): Promise<{ hasConflict: boolean; conflictStudentId?: number; conflictStudentName?: string; pairId?: number }>;
+
+  // No-Contact Alerts
+  getNoContactAlerts(filters?: { acknowledged?: boolean }): Promise<NoContactAlert[]>;
+  createNoContactAlert(alert: { noContactPairId: number; hallPassId?: number; triggerStudentId: number; conflictStudentId: number }): Promise<NoContactAlert>;
+  acknowledgeNoContactAlert(id: number, userId: string): Promise<NoContactAlert>;
+
+  // Rewards Catalog
+  getRewardsCatalog(): Promise<RewardItem[]>;
+  createRewardItem(item: InsertRewardItem & { createdBy: string }): Promise<RewardItem>;
+  updateRewardItem(id: number, updates: Partial<RewardItem>): Promise<RewardItem>;
+
+  // Rewards Redemptions
+  getRewardsRedemptions(filters?: { studentId?: number }): Promise<(RewardsRedemption & { student: Student; reward: RewardItem })[]>;
+  createRewardsRedemption(redemption: InsertRewardsRedemption & { redeemedBy: string }): Promise<RewardsRedemption>;
+  getStudentPointBalance(studentId: number): Promise<number>;
+
+  // SEL Check-Ins
+  getSelCheckins(filters?: { studentId?: number; needsFollowUp?: boolean }): Promise<(SelCheckin & { student: Student })[]>;
+  createSelCheckin(checkin: InsertSelCheckin): Promise<SelCheckin>;
+  updateSelCheckin(id: number, updates: Partial<SelCheckin>): Promise<SelCheckin>;
+
+  // Attendance
+  getAttendanceRecords(filters?: { studentId?: number; date?: string; status?: string }): Promise<(AttendanceRecord & { student: Student })[]>;
+  createAttendanceRecord(record: InsertAttendanceRecord & { recordedBy: string }): Promise<AttendanceRecord>;
+  getAttendanceSummary(): Promise<{ date: string; present: number; absent: number; tardy: number }[]>;
+
+  // Announcements
+  getAnnouncements(filters?: { isActive?: boolean }): Promise<Announcement[]>;
+  createAnnouncement(announcement: InsertAnnouncement & { authorId: string }): Promise<Announcement>;
+  updateAnnouncement(id: number, updates: Partial<Announcement>): Promise<Announcement>;
+
+  // Events
+  getEvents(): Promise<Event[]>;
+  createEvent(event: InsertEvent & { createdBy: string }): Promise<Event>;
+
+  // Event Check-Ins
+  getEventCheckins(eventId: number): Promise<(EventCheckin & { student: Student })[]>;
+  createEventCheckin(checkin: InsertEventCheckin & { checkedInBy: string }): Promise<EventCheckin>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -744,6 +806,404 @@ export class DatabaseStorage implements IStorage {
 
   async updateIncidentAeriesId(id: number, aeriesIncidentId: number): Promise<void> {
     await db.update(incidents).set({ aeriesIncidentId }).where(eq(incidents.id, id));
+  }
+
+  // Hall Passes
+  async getHallPasses(filters?: { studentId?: number; status?: string; issuedBy?: string }): Promise<(HallPass & { student: Student })[]> {
+    const conditions = [];
+    if (filters?.studentId) conditions.push(eq(hallPasses.studentId, filters.studentId));
+    if (filters?.status) conditions.push(eq(hallPasses.status, filters.status as any));
+    if (filters?.issuedBy) conditions.push(eq(hallPasses.issuedBy, filters.issuedBy));
+
+    const query = db.select({
+      id: hallPasses.id,
+      studentId: hallPasses.studentId,
+      issuedBy: hallPasses.issuedBy,
+      destination: hallPasses.destination,
+      destinationDetail: hallPasses.destinationDetail,
+      status: hallPasses.status,
+      departedAt: hallPasses.departedAt,
+      expectedReturnMinutes: hallPasses.expectedReturnMinutes,
+      returnedAt: hallPasses.returnedAt,
+      denialReason: hallPasses.denialReason,
+      createdAt: hallPasses.createdAt,
+      student: students,
+    })
+    .from(hallPasses)
+    .innerJoin(students, eq(hallPasses.studentId, students.id))
+    .orderBy(desc(hallPasses.createdAt));
+
+    if (conditions.length > 0) {
+      // @ts-ignore
+      query.where(and(...conditions));
+    }
+
+    return await query;
+  }
+
+  async getActiveHallPasses(): Promise<(HallPass & { student: Student })[]> {
+    return await db.select({
+      id: hallPasses.id,
+      studentId: hallPasses.studentId,
+      issuedBy: hallPasses.issuedBy,
+      destination: hallPasses.destination,
+      destinationDetail: hallPasses.destinationDetail,
+      status: hallPasses.status,
+      departedAt: hallPasses.departedAt,
+      expectedReturnMinutes: hallPasses.expectedReturnMinutes,
+      returnedAt: hallPasses.returnedAt,
+      denialReason: hallPasses.denialReason,
+      createdAt: hallPasses.createdAt,
+      student: students,
+    })
+    .from(hallPasses)
+    .innerJoin(students, eq(hallPasses.studentId, students.id))
+    .where(eq(hallPasses.status, 'active'))
+    .orderBy(desc(hallPasses.departedAt));
+  }
+
+  async createHallPass(pass: InsertHallPass & { issuedBy: string }): Promise<HallPass> {
+    const [newPass] = await db.insert(hallPasses).values(pass).returning();
+    return newPass;
+  }
+
+  async returnHallPass(id: number): Promise<HallPass> {
+    const [updated] = await db.update(hallPasses)
+      .set({ status: 'returned', returnedAt: new Date() })
+      .where(eq(hallPasses.id, id))
+      .returning();
+    return updated;
+  }
+
+  async denyHallPass(pass: InsertHallPass & { issuedBy: string; denialReason: string }): Promise<HallPass> {
+    const [newPass] = await db.insert(hallPasses).values({ ...pass, status: 'denied' }).returning();
+    return newPass;
+  }
+
+  // No-Contact Pairs
+  async getNoContactPairs(): Promise<(NoContactPair & { student1: Student; student2: Student })[]> {
+    const s1 = db.$with('s1').as(db.select().from(students));
+    const s2 = db.$with('s2').as(db.select().from(students));
+
+    const result = await db.select({
+      id: noContactPairs.id,
+      studentId1: noContactPairs.studentId1,
+      studentId2: noContactPairs.studentId2,
+      reason: noContactPairs.reason,
+      isActive: noContactPairs.isActive,
+      createdBy: noContactPairs.createdBy,
+      createdAt: noContactPairs.createdAt,
+    })
+    .from(noContactPairs)
+    .orderBy(desc(noContactPairs.createdAt));
+
+    const pairs: (NoContactPair & { student1: Student; student2: Student })[] = [];
+    for (const pair of result) {
+      const [student1] = await db.select().from(students).where(eq(students.id, pair.studentId1));
+      const [student2] = await db.select().from(students).where(eq(students.id, pair.studentId2));
+      if (student1 && student2) {
+        pairs.push({ ...pair, student1, student2 });
+      }
+    }
+    return pairs;
+  }
+
+  async createNoContactPair(pair: InsertNoContactPair & { createdBy: string }): Promise<NoContactPair> {
+    const [newPair] = await db.insert(noContactPairs).values(pair).returning();
+    return newPair;
+  }
+
+  async deactivateNoContactPair(id: number): Promise<NoContactPair> {
+    const [updated] = await db.update(noContactPairs)
+      .set({ isActive: false })
+      .where(eq(noContactPairs.id, id))
+      .returning();
+    return updated;
+  }
+
+  async checkNoContactConflict(studentId: number): Promise<{ hasConflict: boolean; conflictStudentId?: number; conflictStudentName?: string; pairId?: number }> {
+    const activePairs = await db.select()
+      .from(noContactPairs)
+      .where(and(
+        eq(noContactPairs.isActive, true),
+        or(
+          eq(noContactPairs.studentId1, studentId),
+          eq(noContactPairs.studentId2, studentId)
+        )
+      ));
+
+    for (const pair of activePairs) {
+      const pairedStudentId = pair.studentId1 === studentId ? pair.studentId2 : pair.studentId1;
+
+      const activePass = await db.select()
+        .from(hallPasses)
+        .where(and(
+          eq(hallPasses.studentId, pairedStudentId),
+          eq(hallPasses.status, 'active')
+        ))
+        .limit(1);
+
+      if (activePass.length > 0) {
+        const [pairedStudent] = await db.select().from(students).where(eq(students.id, pairedStudentId));
+        return {
+          hasConflict: true,
+          conflictStudentId: pairedStudentId,
+          conflictStudentName: pairedStudent ? `${pairedStudent.firstName} ${pairedStudent.lastName}` : undefined,
+          pairId: pair.id,
+        };
+      }
+    }
+
+    return { hasConflict: false };
+  }
+
+  // No-Contact Alerts
+  async getNoContactAlerts(filters?: { acknowledged?: boolean }): Promise<NoContactAlert[]> {
+    const conditions = [];
+    if (filters?.acknowledged !== undefined) conditions.push(eq(noContactAlerts.acknowledged, filters.acknowledged));
+
+    const query = db.select().from(noContactAlerts).orderBy(desc(noContactAlerts.createdAt));
+
+    if (conditions.length > 0) {
+      // @ts-ignore
+      query.where(and(...conditions));
+    }
+
+    return await query;
+  }
+
+  async createNoContactAlert(alert: { noContactPairId: number; hallPassId?: number; triggerStudentId: number; conflictStudentId: number }): Promise<NoContactAlert> {
+    const [newAlert] = await db.insert(noContactAlerts).values(alert).returning();
+    return newAlert;
+  }
+
+  async acknowledgeNoContactAlert(id: number, userId: string): Promise<NoContactAlert> {
+    const [updated] = await db.update(noContactAlerts)
+      .set({ acknowledged: true, acknowledgedBy: userId })
+      .where(eq(noContactAlerts.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Rewards Catalog
+  async getRewardsCatalog(): Promise<RewardItem[]> {
+    return await db.select().from(rewardsCatalog).orderBy(desc(rewardsCatalog.createdAt));
+  }
+
+  async createRewardItem(item: InsertRewardItem & { createdBy: string }): Promise<RewardItem> {
+    const [newItem] = await db.insert(rewardsCatalog).values(item).returning();
+    return newItem;
+  }
+
+  async updateRewardItem(id: number, updates: Partial<RewardItem>): Promise<RewardItem> {
+    const [updated] = await db.update(rewardsCatalog).set(updates).where(eq(rewardsCatalog.id, id)).returning();
+    return updated;
+  }
+
+  // Rewards Redemptions
+  async getRewardsRedemptions(filters?: { studentId?: number }): Promise<(RewardsRedemption & { student: Student; reward: RewardItem })[]> {
+    const conditions = [];
+    if (filters?.studentId) conditions.push(eq(rewardsRedemptions.studentId, filters.studentId));
+
+    const query = db.select({
+      id: rewardsRedemptions.id,
+      studentId: rewardsRedemptions.studentId,
+      rewardId: rewardsRedemptions.rewardId,
+      pointsSpent: rewardsRedemptions.pointsSpent,
+      redeemedBy: rewardsRedemptions.redeemedBy,
+      fulfilledAt: rewardsRedemptions.fulfilledAt,
+      createdAt: rewardsRedemptions.createdAt,
+      student: students,
+      reward: rewardsCatalog,
+    })
+    .from(rewardsRedemptions)
+    .innerJoin(students, eq(rewardsRedemptions.studentId, students.id))
+    .innerJoin(rewardsCatalog, eq(rewardsRedemptions.rewardId, rewardsCatalog.id))
+    .orderBy(desc(rewardsRedemptions.createdAt));
+
+    if (conditions.length > 0) {
+      // @ts-ignore
+      query.where(and(...conditions));
+    }
+
+    return await query;
+  }
+
+  async createRewardsRedemption(redemption: InsertRewardsRedemption & { redeemedBy: string }): Promise<RewardsRedemption> {
+    const [newRedemption] = await db.insert(rewardsRedemptions).values(redemption).returning();
+    return newRedemption;
+  }
+
+  async getStudentPointBalance(studentId: number): Promise<number> {
+    const earnedResult = await db
+      .select({ total: sql<number>`coalesce(sum(${positiveBehaviors.points}), 0)` })
+      .from(positiveBehaviors)
+      .where(eq(positiveBehaviors.studentId, studentId));
+
+    const spentResult = await db
+      .select({ total: sql<number>`coalesce(sum(${rewardsRedemptions.pointsSpent}), 0)` })
+      .from(rewardsRedemptions)
+      .where(eq(rewardsRedemptions.studentId, studentId));
+
+    const earned = Number(earnedResult[0]?.total || 0);
+    const spent = Number(spentResult[0]?.total || 0);
+    return earned - spent;
+  }
+
+  // SEL Check-Ins
+  async getSelCheckins(filters?: { studentId?: number; needsFollowUp?: boolean }): Promise<(SelCheckin & { student: Student })[]> {
+    const conditions = [];
+    if (filters?.studentId) conditions.push(eq(selCheckins.studentId, filters.studentId));
+    if (filters?.needsFollowUp !== undefined) conditions.push(eq(selCheckins.needsFollowUp, filters.needsFollowUp));
+
+    const query = db.select({
+      id: selCheckins.id,
+      studentId: selCheckins.studentId,
+      mood: selCheckins.mood,
+      note: selCheckins.note,
+      needsFollowUp: selCheckins.needsFollowUp,
+      followedUpBy: selCheckins.followedUpBy,
+      followUpNotes: selCheckins.followUpNotes,
+      checkinDate: selCheckins.checkinDate,
+      createdAt: selCheckins.createdAt,
+      student: students,
+    })
+    .from(selCheckins)
+    .innerJoin(students, eq(selCheckins.studentId, students.id))
+    .orderBy(desc(selCheckins.checkinDate));
+
+    if (conditions.length > 0) {
+      // @ts-ignore
+      query.where(and(...conditions));
+    }
+
+    return await query;
+  }
+
+  async createSelCheckin(checkin: InsertSelCheckin): Promise<SelCheckin> {
+    const [newCheckin] = await db.insert(selCheckins).values(checkin).returning();
+    return newCheckin;
+  }
+
+  async updateSelCheckin(id: number, updates: Partial<SelCheckin>): Promise<SelCheckin> {
+    const [updated] = await db.update(selCheckins).set(updates).where(eq(selCheckins.id, id)).returning();
+    return updated;
+  }
+
+  // Attendance
+  async getAttendanceRecords(filters?: { studentId?: number; date?: string; status?: string }): Promise<(AttendanceRecord & { student: Student })[]> {
+    const conditions = [];
+    if (filters?.studentId) conditions.push(eq(attendanceRecords.studentId, filters.studentId));
+    if (filters?.date) conditions.push(eq(sql`${attendanceRecords.recordDate}::date`, sql`${filters.date}::date`));
+    if (filters?.status) conditions.push(eq(attendanceRecords.status, filters.status as any));
+
+    const query = db.select({
+      id: attendanceRecords.id,
+      studentId: attendanceRecords.studentId,
+      recordDate: attendanceRecords.recordDate,
+      period: attendanceRecords.period,
+      status: attendanceRecords.status,
+      minutesLate: attendanceRecords.minutesLate,
+      recordedBy: attendanceRecords.recordedBy,
+      notes: attendanceRecords.notes,
+      aeriesSynced: attendanceRecords.aeriesSynced,
+      createdAt: attendanceRecords.createdAt,
+      student: students,
+    })
+    .from(attendanceRecords)
+    .innerJoin(students, eq(attendanceRecords.studentId, students.id))
+    .orderBy(desc(attendanceRecords.recordDate));
+
+    if (conditions.length > 0) {
+      // @ts-ignore
+      query.where(and(...conditions));
+    }
+
+    return await query;
+  }
+
+  async createAttendanceRecord(record: InsertAttendanceRecord & { recordedBy: string }): Promise<AttendanceRecord> {
+    const [newRecord] = await db.insert(attendanceRecords).values(record).returning();
+    return newRecord;
+  }
+
+  async getAttendanceSummary(): Promise<{ date: string; present: number; absent: number; tardy: number }[]> {
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+    const result = await db
+      .select({
+        date: sql<string>`to_char(${attendanceRecords.recordDate}, 'YYYY-MM-DD')`.as('record_day'),
+        present: sql<number>`count(*) filter (where ${attendanceRecords.status} = 'present')`.as('present'),
+        absent: sql<number>`count(*) filter (where ${attendanceRecords.status} in ('absent', 'excused_absent'))`.as('absent'),
+        tardy: sql<number>`count(*) filter (where ${attendanceRecords.status} in ('tardy', 'excused_tardy'))`.as('tardy'),
+      })
+      .from(attendanceRecords)
+      .where(gte(attendanceRecords.recordDate, thirtyDaysAgo))
+      .groupBy(sql`to_char(${attendanceRecords.recordDate}, 'YYYY-MM-DD')`)
+      .orderBy(desc(sql`record_day`));
+
+    return result.map(r => ({
+      date: r.date,
+      present: Number(r.present),
+      absent: Number(r.absent),
+      tardy: Number(r.tardy),
+    }));
+  }
+
+  // Announcements
+  async getAnnouncements(filters?: { isActive?: boolean }): Promise<Announcement[]> {
+    const conditions = [];
+    if (filters?.isActive !== undefined) conditions.push(eq(announcements.isActive, filters.isActive));
+
+    const query = db.select().from(announcements).orderBy(desc(announcements.createdAt));
+
+    if (conditions.length > 0) {
+      // @ts-ignore
+      query.where(and(...conditions));
+    }
+
+    return await query;
+  }
+
+  async createAnnouncement(announcement: InsertAnnouncement & { authorId: string }): Promise<Announcement> {
+    const [newAnnouncement] = await db.insert(announcements).values(announcement).returning();
+    return newAnnouncement;
+  }
+
+  async updateAnnouncement(id: number, updates: Partial<Announcement>): Promise<Announcement> {
+    const [updated] = await db.update(announcements).set(updates).where(eq(announcements.id, id)).returning();
+    return updated;
+  }
+
+  // Events
+  async getEvents(): Promise<Event[]> {
+    return await db.select().from(events).orderBy(desc(events.startTime));
+  }
+
+  async createEvent(event: InsertEvent & { createdBy: string }): Promise<Event> {
+    const [newEvent] = await db.insert(events).values(event).returning();
+    return newEvent;
+  }
+
+  // Event Check-Ins
+  async getEventCheckins(eventId: number): Promise<(EventCheckin & { student: Student })[]> {
+    return await db.select({
+      id: eventCheckins.id,
+      eventId: eventCheckins.eventId,
+      studentId: eventCheckins.studentId,
+      checkedInBy: eventCheckins.checkedInBy,
+      checkedInAt: eventCheckins.checkedInAt,
+      student: students,
+    })
+    .from(eventCheckins)
+    .innerJoin(students, eq(eventCheckins.studentId, students.id))
+    .where(eq(eventCheckins.eventId, eventId))
+    .orderBy(desc(eventCheckins.checkedInAt));
+  }
+
+  async createEventCheckin(checkin: InsertEventCheckin & { checkedInBy: string }): Promise<EventCheckin> {
+    const [newCheckin] = await db.insert(eventCheckins).values(checkin).returning();
+    return newCheckin;
   }
 }
 

@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ShieldCheck, BarChart3, Users } from "lucide-react";
 import { motion } from "framer-motion";
-import heroStudentsImg from "@assets/images/hero-students.png";
+import heroStudentsImg from "@assets/hero-students.png";
 import logoImg from "@assets/IT_LOGO_1770427546154.png";
 
 export default function Landing() {
