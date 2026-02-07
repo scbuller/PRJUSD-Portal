@@ -13,6 +13,9 @@ export const userRoleEnum = pgEnum('user_role', ['teacher', 'office', 'district_
 export const incidentTypeEnum = pgEnum('incident_type', ['behavioral', 'attendance', 'academic', 'bullying', 'other']);
 export const interventionTypeEnum = pgEnum('intervention_type', ['counseling', 'parent_conference', 'detention', 'suspension', 'referral', 'other']);
 
+// PBIS referral level classification
+export const referralLevelEnum = pgEnum('referral_level', ['minor', 'major']);
+
 // SWIS-inspired enums
 export const incidentLocationEnum = pgEnum('incident_location', [
   'classroom', 'hallway', 'cafeteria', 'playground', 'bus', 'restroom',
@@ -70,12 +73,14 @@ export const incidents = pgTable("incidents", {
   studentId: integer("student_id").notNull().references(() => students.id),
   reporterId: varchar("reporter_id").notNull(),
   type: incidentTypeEnum("type").notNull(),
+  referralLevel: referralLevelEnum("referral_level").default('major'),
   description: text("description").notNull(),
   location: incidentLocationEnum("location"),
   motivation: incidentMotivationEnum("motivation"),
   adminAction: adminActionEnum("admin_action"),
   othersInvolved: text("others_involved"),
   timeOfDay: text("time_of_day"),
+  preReferralActions: text("pre_referral_actions"),
   aeriesIncidentId: integer("aeries_incident_id"),
   occurredAt: timestamp("occurred_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),

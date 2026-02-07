@@ -89,6 +89,7 @@ export default function IncidentsList() {
                 <TableHead className="w-[180px]">Date</TableHead>
                 <TableHead>Student</TableHead>
                 <TableHead>Type</TableHead>
+                <TableHead>Level</TableHead>
                 <TableHead className="hidden md:table-cell">Location</TableHead>
                 <TableHead className="hidden md:table-cell">Description</TableHead>
                 <TableHead className="text-right">Action</TableHead>
@@ -97,13 +98,13 @@ export default function IncidentsList() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-32 text-center">
+                  <TableCell colSpan={7} className="h-32 text-center">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground" />
                   </TableCell>
                 </TableRow>
               ) : filteredIncidents?.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
                     No incidents found matching your criteria.
                   </TableCell>
                 </TableRow>
@@ -119,6 +120,19 @@ export default function IncidentsList() {
                     <TableCell>
                       <Badge variant="secondary" className="capitalize font-normal border-primary/10 bg-primary/5 text-primary">
                         {incident.type}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge 
+                        variant="outline"
+                        data-testid={`badge-level-${incident.id}`}
+                        className={`font-normal text-xs ${
+                          (incident as any).referralLevel === 'minor' 
+                            ? 'border-amber-500/30 text-amber-700 dark:text-amber-400' 
+                            : 'border-red-500/30 text-red-700 dark:text-red-400'
+                        }`}
+                      >
+                        {(incident as any).referralLevel === 'minor' ? 'Minor' : 'Major'}
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden md:table-cell text-muted-foreground text-sm">

@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { insertIncidentSchema, incidentTypeEnum, incidentLocationEnum, incidentMotivationEnum, adminActionEnum } from "@shared/schema";
+import { insertIncidentSchema, incidentTypeEnum, incidentLocationEnum, incidentMotivationEnum, adminActionEnum, referralLevelEnum } from "@shared/schema";
 import { useStudents } from "@/hooks/use-students";
 import { useCreateIncident } from "@/hooks/use-incidents";
 import { Button } from "@/components/ui/button";
@@ -30,12 +30,25 @@ import { Separator } from "@/components/ui/separator";
 const formSchema = insertIncidentSchema.extend({
   studentId: z.coerce.number({ required_error: "Student is required" }),
   occurredAt: z.coerce.date().optional(),
+  referralLevel: z.string().optional().nullable(),
   location: z.string().optional().nullable(),
   motivation: z.string().optional().nullable(),
   adminAction: z.string().optional().nullable(),
   othersInvolved: z.string().optional().nullable(),
   timeOfDay: z.string().optional().nullable(),
+  preReferralActions: z.string().optional().nullable(),
 });
+
+const PRE_REFERRAL_OPTIONS = [
+  "Verbal warning / redirect",
+  "Proximity / seating change",
+  "Student conference",
+  "Parent/guardian contact",
+  "Loss of privilege",
+  "Buddy room / cool-down",
+  "Behavior reflection sheet",
+  "Restorative conversation",
+];
 
 const TIME_OF_DAY_OPTIONS = [
   { value: "before_school", label: "Before School" },
@@ -60,12 +73,14 @@ export function IncidentForm() {
     resolver: zodResolver(formSchema),
     defaultValues: {
       type: "behavioral",
+      referralLevel: "major",
       description: "",
       location: undefined,
       motivation: undefined,
       adminAction: undefined,
       othersInvolved: "",
       timeOfDay: undefined,
+      preReferralActions: "",
     },
   });
 
@@ -155,7 +170,7 @@ export function IncidentForm() {
             <Separator />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <FormField
               control={form.control}
               name="type"
@@ -174,6 +189,28 @@ export function IncidentForm() {
                           {formatEnumLabel(type)}
                         </SelectItem>
                       ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="referralLevel"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Referral Level</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value || "major"}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-referral-level">
+                        <SelectValue placeholder="Select level" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="minor">Minor (Classroom-Managed)</SelectItem>
+                      <SelectItem value="major">Major (Office-Managed)</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />
@@ -303,6 +340,56 @@ export function IncidentForm() {
                     {...field} 
                   />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Pre-Referral Actions</h3>
+            <Separator />
+            <p className="text-xs text-muted-foreground">Document classroom interventions attempted before this referral.</p>
+          </div>
+
+          <FormField
+            control={form.control}
+            name="preReferralActions"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Interventions Tried</FormLabel>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {PRE_REFERRAL_OPTIONS.map((option) => {
+                    const selected = (field.value || "").split(", ").filter(Boolean);
+                    const isSelected = selected.includes(option);
+                    return (
+                      <label
+                        key={option}
+                        data-testid={`checkbox-prereferral-${option.toLowerCase().replace(/[\s\/]+/g, '-')}`}
+                        className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm cursor-pointer transition-colors ${
+                          isSelected
+                            ? "border-primary bg-primary/10 text-foreground"
+                            : "border-border text-muted-foreground"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="sr-only"
+                          checked={isSelected}
+                          onChange={() => {
+                            const newSelected = isSelected
+                              ? selected.filter((s) => s !== option)
+                              : [...selected, option];
+                            field.onChange(newSelected.join(", "));
+                          }}
+                        />
+                        <div className={`h-4 w-4 rounded border flex items-center justify-center ${isSelected ? "bg-primary border-primary" : "border-muted-foreground/40"}`}>
+                          {isSelected && <span className="text-primary-foreground text-xs">&#10003;</span>}
+                        </div>
+                        <span className="leading-tight">{option}</span>
+                      </label>
+                    );
+                  })}
+                </div>
                 <FormMessage />
               </FormItem>
             )}
