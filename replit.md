@@ -1,0 +1,84 @@
+# School Insight
+
+## Overview
+
+School Insight is a school safety and incident management platform designed for K-12 education. It allows teachers, office staff, and district administrators to log student behavioral incidents, track interventions, view analytics dashboards, and optionally integrate with the Aeries Student Information System (SIS). The application uses role-based access control with three tiers: Teacher, Office, and District Admin.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript, bundled by Vite
+- **Routing**: Wouter (lightweight client-side router)
+- **State Management**: TanStack React Query for server state; no global client state library
+- **UI Components**: shadcn/ui (New York style) built on Radix UI primitives, styled with Tailwind CSS and CSS variables for theming
+- **Charts**: Recharts for analytics dashboards
+- **Animations**: Framer Motion for page transitions and micro-interactions
+- **Forms**: React Hook Form with Zod resolvers for validation
+- **Path Aliases**: `@/` maps to `client/src/`, `@shared/` maps to `shared/`
+- **Protected Routes**: `ProtectedRoute` component checks auth state via `useAuth` hook and redirects unauthenticated users to the landing page
+
+### Backend Architecture
+- **Runtime**: Node.js with Express
+- **Language**: TypeScript, executed via `tsx` in development
+- **API Pattern**: RESTful endpoints under `/api/`, defined declaratively in `shared/routes.ts` with Zod schemas for input validation and response typing
+- **Build**: Custom build script using esbuild for server bundle and Vite for client bundle. Server outputs to `dist/index.cjs`, client to `dist/public/`
+- **Dev Server**: Vite dev server runs as middleware on the Express server with HMR support
+
+### Shared Code (`shared/` directory)
+- **Schema**: `shared/schema.ts` defines all Drizzle ORM table schemas and Zod insert schemas. This is the single source of truth for database types used by both frontend and backend.
+- **Routes**: `shared/routes.ts` defines API endpoint contracts (method, path, input/output Zod schemas) shared between client and server for type safety.
+- **Auth Models**: `shared/models/auth.ts` defines the `users` and `sessions` tables required by Replit Auth.
+
+### Data Storage
+- **Database**: PostgreSQL via `node-postgres` (pg) driver
+- **ORM**: Drizzle ORM with PostgreSQL dialect
+- **Schema Management**: `drizzle-kit push` for schema migrations (no migration files needed for dev)
+- **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title), `students`, `incidents`, `interventions`, `aeries_config`
+- **Enums**: PostgreSQL enums for `user_role` (teacher/office/district_admin), `incident_type`, `intervention_type`
+
+### Authentication & Authorization
+- **Auth Provider**: Replit Auth via OpenID Connect (OIDC)
+- **Session Storage**: PostgreSQL-backed sessions using `connect-pg-simple`
+- **Session Library**: `express-session` with Passport.js
+- **Auth Flow**: Users authenticate through `/api/login`, sessions are stored in the `sessions` table, user data is upserted into the `users` table on login
+- **Authorization**: Role-based access control implemented at the frontend level using the `profiles` table. The `requireAuth` middleware on the server enforces authentication on all API routes.
+- **Critical Note**: The `users` and `sessions` tables in `shared/models/auth.ts` are mandatory for Replit Auth and must not be dropped.
+
+### Storage Layer
+- **Pattern**: Repository pattern via `IStorage` interface in `server/storage.ts`
+- **Implementation**: `DatabaseStorage` class implements all CRUD operations using Drizzle ORM queries
+- **Extends**: `IAuthStorage` interface for auth-specific user operations
+
+## External Dependencies
+
+### Database
+- **PostgreSQL**: Required. Connection via `DATABASE_URL` environment variable. Used for all application data and session storage.
+
+### Authentication
+- **Replit Auth (OIDC)**: Uses `ISSUER_URL` (defaults to `https://replit.com/oidc`) and `REPL_ID` environment variables. Requires `SESSION_SECRET` for session encryption.
+
+### SIS Integration
+- **Aeries API**: Optional integration for syncing student data and incidents with the Aeries Student Information System. Configuration stored in the `aeries_config` table (base URL, API key, school code).
+
+### Key NPM Packages
+- `drizzle-orm` / `drizzle-kit` — ORM and schema tooling
+- `express` / `express-session` — HTTP server and sessions
+- `passport` / `openid-client` — Authentication
+- `connect-pg-simple` — PostgreSQL session store
+- `@tanstack/react-query` — Client-side data fetching/caching
+- `recharts` — Data visualization
+- `framer-motion` — Animations
+- `zod` / `drizzle-zod` — Schema validation
+- `react-hook-form` / `@hookform/resolvers` — Form handling
+- `wouter` — Client-side routing
+- `date-fns` — Date formatting
+
+### Environment Variables Required
+- `DATABASE_URL` — PostgreSQL connection string
+- `SESSION_SECRET` — Secret for session encryption
+- `REPL_ID` — Provided by Replit environment
+- `ISSUER_URL` — OIDC issuer (defaults to Replit's)
