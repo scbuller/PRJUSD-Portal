@@ -77,6 +77,7 @@ export interface IStorage extends IAuthStorage {
   getAnalytics(): Promise<any>;
   getSwisAnalytics(filters?: SwisFilters): Promise<SwisAnalyticsResult>;
   getEquityReport(filters?: SwisFilters): Promise<EquityReportResult>;
+  getHeatmapData(filters?: SwisFilters): Promise<{ location: string; timeOfDay: string; count: number }[]>;
 
   // Positive Behaviors
   getPositiveBehaviors(filters?: { studentId?: number }): Promise<(PositiveBehavior & { student: Student })[]>;
@@ -467,6 +468,32 @@ export class DatabaseStorage implements IStorage {
       byIep: buildEquityData(byIepReferrals, byIepStudents, 'iepStatus'),
       byGrade: buildEquityData(byGradeReferrals, byGradeStudents, 'grade'),
     };
+  }
+
+  async getHeatmapData(filters?: SwisFilters): Promise<{ location: string; timeOfDay: string; count: number }[]> {
+    const conditions = [];
+    if (filters?.dateFrom) conditions.push(gte(incidents.occurredAt, new Date(filters.dateFrom)));
+    if (filters?.dateTo) conditions.push(lte(incidents.occurredAt, new Date(filters.dateTo)));
+    if (filters?.type) conditions.push(eq(incidents.type, filters.type as any));
+    if (filters?.grade) conditions.push(eq(students.grade, filters.grade));
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const result = await db
+      .select({
+        location: incidents.location,
+        timeOfDay: incidents.timeOfDay,
+        count: count()
+      })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(incidents.location, incidents.timeOfDay);
+
+    return result.map(r => ({
+      location: r.location || 'unknown',
+      timeOfDay: r.timeOfDay || 'unknown',
+      count: Number(r.count),
+    }));
   }
 
   // Positive Behaviors

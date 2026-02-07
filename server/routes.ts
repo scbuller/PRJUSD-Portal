@@ -462,6 +462,24 @@ export async function registerRoutes(
     doc.end();
   });
 
+  // --- Heatmap ---
+  app.get(api.heatmap.data.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const filters: any = {};
+    if (req.query.dateFrom) filters.dateFrom = req.query.dateFrom;
+    if (req.query.dateTo) filters.dateTo = req.query.dateTo;
+    if (req.query.type) filters.type = req.query.type;
+    if (req.query.grade) filters.grade = Number(req.query.grade);
+
+    const data = await storage.getHeatmapData(filters);
+    res.json(data);
+  });
+
   // --- Positive Behaviors ---
   app.get(api.positiveBehaviors.leaderboard.path, requireAuth, async (req, res) => {
     const leaderboard = await storage.getPositiveBehaviorLeaderboard();

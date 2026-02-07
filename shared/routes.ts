@@ -214,6 +214,21 @@ export const api = {
     },
   },
 
+  // Heatmap
+  heatmap: {
+    data: {
+      method: 'GET' as const,
+      path: '/api/analytics/heatmap' as const,
+      responses: {
+        200: z.array(z.object({
+          location: z.string(),
+          timeOfDay: z.string(),
+          count: z.number(),
+        })),
+      },
+    },
+  },
+
   // Positive Behaviors (PBIS)
   positiveBehaviors: {
     list: {

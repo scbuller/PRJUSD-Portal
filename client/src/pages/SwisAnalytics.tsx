@@ -52,9 +52,9 @@ import {
   Shield,
   AlertTriangle,
   X,
-  Download,
   FileText,
   FileSpreadsheet,
+  Grid3x3,
 } from "lucide-react";
 
 const CHART_COLORS = [
@@ -131,6 +131,17 @@ export default function SwisAnalytics() {
       return res.json();
     },
     enabled: profile?.role === 'district_admin',
+  });
+
+  const { data: heatmapData, isLoading: loadingHeatmap } = useQuery({
+    queryKey: [api.heatmap.data.path, activeFilters],
+    queryFn: async () => {
+      const url = api.heatmap.data.path + buildQueryString(activeFilters);
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: profile?.role === 'district_admin' || profile?.role === 'office',
   });
 
   function applyFilters() {
@@ -347,6 +358,9 @@ export default function SwisAnalytics() {
             <TabsTrigger value="time" data-testid="tab-time">
               <Clock className="h-4 w-4 mr-1" /> By Time
             </TabsTrigger>
+            <TabsTrigger value="heatmap" data-testid="tab-heatmap">
+              <Grid3x3 className="h-4 w-4 mr-1" /> Heatmap
+            </TabsTrigger>
             <TabsTrigger value="students" data-testid="tab-students">
               <Users className="h-4 w-4 mr-1" /> Top Students
             </TabsTrigger>
@@ -492,6 +506,12 @@ export default function SwisAnalytics() {
                   </ResponsiveContainer>
                 </ChartCard>
               </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="heatmap" className="space-y-6">
+            {loadingHeatmap ? <ChartSkeleton /> : (
+              <BehavioralHeatmap data={heatmapData || []} />
             )}
           </TabsContent>
 
@@ -694,5 +714,135 @@ function ChartSkeleton() {
         <Skeleton key={i} className="h-80 w-full rounded-xl" />
       ))}
     </div>
+  );
+}
+
+const TIME_SLOTS = [
+  'before_school', 'morning', 'mid_morning', 'lunch', 'afternoon', 'after_school'
+];
+
+const LOCATIONS = [
+  'classroom', 'hallway', 'cafeteria', 'playground', 'bus', 'restroom',
+  'gym', 'parking_lot', 'office', 'library', 'auditorium', 'other'
+];
+
+function BehavioralHeatmap({ data }: { data: { location: string; timeOfDay: string; count: number }[] }) {
+  const countMap: Record<string, number> = {};
+  let maxCount = 0;
+  data.forEach(d => {
+    const key = `${d.location}__${d.timeOfDay}`;
+    countMap[key] = d.count;
+    if (d.count > maxCount) maxCount = d.count;
+  });
+
+  const getColor = (val: number) => {
+    if (val === 0) return 'bg-muted/30';
+    const intensity = val / maxCount;
+    if (intensity <= 0.25) return 'bg-green-100 dark:bg-green-950/40 text-green-800 dark:text-green-300';
+    if (intensity <= 0.5) return 'bg-yellow-100 dark:bg-yellow-950/40 text-yellow-800 dark:text-yellow-300';
+    if (intensity <= 0.75) return 'bg-orange-100 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300';
+    return 'bg-red-100 dark:bg-red-950/40 text-red-800 dark:text-red-300';
+  };
+
+  const activeLocations = LOCATIONS.filter(loc =>
+    TIME_SLOTS.some(t => countMap[`${loc}__${t}`] > 0)
+  );
+  const displayLocations = activeLocations.length > 0 ? activeLocations : LOCATIONS.slice(0, 6);
+
+  return (
+    <Card className="p-6" data-testid="card-heatmap">
+      <div className="flex items-center gap-2 mb-2">
+        <Grid3x3 className="h-5 w-5 text-muted-foreground" />
+        <h3 className="font-display font-bold">Behavioral Heatmap</h3>
+      </div>
+      <p className="text-sm text-muted-foreground mb-4">
+        Shows incident concentration by location and time of day. Darker cells indicate higher incident counts.
+      </p>
+
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse" data-testid="table-heatmap">
+          <thead>
+            <tr>
+              <th className="text-left text-xs font-medium text-muted-foreground p-2 w-[120px]">Location</th>
+              {TIME_SLOTS.map(t => (
+                <th key={t} className="text-center text-xs font-medium text-muted-foreground p-2 min-w-[80px]">
+                  {formatLabel(t)}
+                </th>
+              ))}
+              <th className="text-center text-xs font-medium text-muted-foreground p-2 min-w-[60px]">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {displayLocations.map(loc => {
+              const rowTotal = TIME_SLOTS.reduce((sum, t) => sum + (countMap[`${loc}__${t}`] || 0), 0);
+              return (
+                <tr key={loc} data-testid={`heatmap-row-${loc}`}>
+                  <td className="text-xs font-medium p-2 text-foreground">{formatLabel(loc)}</td>
+                  {TIME_SLOTS.map(t => {
+                    const val = countMap[`${loc}__${t}`] || 0;
+                    return (
+                      <td key={t} className="p-1" data-testid={`heatmap-cell-${loc}-${t}`}>
+                        <div className={`rounded-md text-center py-2 px-1 text-xs font-semibold transition-colors ${getColor(val)}`}>
+                          {val > 0 ? val : ''}
+                        </div>
+                      </td>
+                    );
+                  })}
+                  <td className="p-1">
+                    <div className="rounded-md text-center py-2 px-1 text-xs font-bold bg-muted/50 text-foreground">
+                      {rowTotal}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+            <tr>
+              <td className="text-xs font-bold p-2 text-foreground">Total</td>
+              {TIME_SLOTS.map(t => {
+                const colTotal = displayLocations.reduce((sum, loc) => sum + (countMap[`${loc}__${t}`] || 0), 0);
+                return (
+                  <td key={t} className="p-1">
+                    <div className="rounded-md text-center py-2 px-1 text-xs font-bold bg-muted/50 text-foreground">
+                      {colTotal}
+                    </div>
+                  </td>
+                );
+              })}
+              <td className="p-1">
+                <div className="rounded-md text-center py-2 px-1 text-xs font-bold bg-primary/10 text-primary">
+                  {displayLocations.reduce((sum, loc) =>
+                    sum + TIME_SLOTS.reduce((s, t) => s + (countMap[`${loc}__${t}`] || 0), 0), 0
+                  )}
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex items-center gap-4 mt-4 text-xs text-muted-foreground">
+        <span>Intensity:</span>
+        <div className="flex items-center gap-1">
+          <div className="w-4 h-4 rounded bg-muted/30 border border-border" />
+          <span>None</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <div className="w-4 h-4 rounded bg-green-100 dark:bg-green-950/40 border border-border" />
+          <span>Low</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <div className="w-4 h-4 rounded bg-yellow-100 dark:bg-yellow-950/40 border border-border" />
+          <span>Medium</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <div className="w-4 h-4 rounded bg-orange-100 dark:bg-orange-950/40 border border-border" />
+          <span>High</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <div className="w-4 h-4 rounded bg-red-100 dark:bg-red-950/40 border border-border" />
+          <span>Critical</span>
+        </div>
+      </div>
+    </Card>
   );
 }
