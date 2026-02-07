@@ -198,7 +198,7 @@ export default function SwisAnalytics() {
               Incident Reports
             </h1>
             <p className="text-muted-foreground mt-1">
-              Analyze referral patterns using SWIS-style reports with drill-down filtering.
+              Referral Patterns
             </p>
           </div>
           <div className="flex gap-2 flex-wrap">
