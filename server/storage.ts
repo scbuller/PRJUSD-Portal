@@ -2,13 +2,42 @@
 import { db } from "./db";
 import { 
   users, profiles, students, incidents, interventions, aeriesConfig,
-  type User, type InsertUser, type Profile, type InsertProfile,
+  type User, type UpsertUser, type Profile, type InsertProfile,
   type Student, type InsertStudent, type Incident, type InsertIncident,
   type Intervention, type InsertIntervention,
   type AeriesConfig, type InsertAeriesConfig
 } from "@shared/schema";
-import { eq, desc, and, count, sql } from "drizzle-orm";
+import { eq, desc, and, count, sql, gte, lte } from "drizzle-orm";
 import { IAuthStorage } from "./replit_integrations/auth/storage";
+
+export interface SwisFilters {
+  dateFrom?: string;
+  dateTo?: string;
+  grade?: number;
+  location?: string;
+  type?: string;
+  motivation?: string;
+  timeOfDay?: string;
+}
+
+export interface SwisAnalyticsResult {
+  byBehavior: { type: string; count: number }[];
+  byLocation: { location: string; count: number }[];
+  byTimeOfDay: { timeOfDay: string; count: number }[];
+  byDayOfWeek: { dayOfWeek: number; dayName: string; count: number }[];
+  byMotivation: { motivation: string; count: number }[];
+  byMonth: { month: string; count: number }[];
+  topStudents: { studentId: number; firstName: string; lastName: string; grade: number; count: number }[];
+  totalReferrals: number;
+  avgPerSchoolDay: number;
+}
+
+export interface EquityReportResult {
+  byEthnicity: { ethnicity: string; referralCount: number; studentCount: number; rate: number }[];
+  byGender: { gender: string; referralCount: number; studentCount: number; rate: number }[];
+  byIep: { iepStatus: boolean; referralCount: number; studentCount: number; rate: number }[];
+  byGrade: { grade: number; referralCount: number; studentCount: number; rate: number }[];
+}
 
 export interface IStorage extends IAuthStorage {
   // Profiles
@@ -31,6 +60,8 @@ export interface IStorage extends IAuthStorage {
 
   // Analytics
   getAnalytics(): Promise<any>;
+  getSwisAnalytics(filters?: SwisFilters): Promise<SwisAnalyticsResult>;
+  getEquityReport(filters?: SwisFilters): Promise<EquityReportResult>;
 
   // Aeries Config
   getAeriesConfig(): Promise<AeriesConfig | undefined>;
@@ -46,7 +77,7 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async upsertUser(userData: InsertUser): Promise<User> {
+  async upsertUser(userData: UpsertUser): Promise<User> {
     const [user] = await db
       .insert(users)
       .values(userData)
@@ -104,6 +135,10 @@ export class DatabaseStorage implements IStorage {
       type: incidents.type,
       description: incidents.description,
       location: incidents.location,
+      motivation: incidents.motivation,
+      adminAction: incidents.adminAction,
+      othersInvolved: incidents.othersInvolved,
+      timeOfDay: incidents.timeOfDay,
       aeriesIncidentId: incidents.aeriesIncidentId,
       occurredAt: incidents.occurredAt,
       createdAt: incidents.createdAt,
@@ -183,6 +218,196 @@ export class DatabaseStorage implements IStorage {
       incidentsByType: incidentsByType.map(i => ({ type: i.type, count: Number(i.count) })),
       incidentsByGrade: incidentsByGrade.map(i => ({ grade: i.grade, count: Number(i.count) })),
       recentActivity: [] // Placeholder
+    };
+  }
+
+  // SWIS Analytics
+  async getSwisAnalytics(filters?: SwisFilters): Promise<SwisAnalyticsResult> {
+    const conditions = [];
+    if (filters?.dateFrom) conditions.push(gte(incidents.occurredAt, new Date(filters.dateFrom)));
+    if (filters?.dateTo) conditions.push(lte(incidents.occurredAt, new Date(filters.dateTo)));
+    if (filters?.type) conditions.push(eq(incidents.type, filters.type as any));
+    if (filters?.location) conditions.push(eq(incidents.location, filters.location as any));
+    if (filters?.motivation) conditions.push(eq(incidents.motivation, filters.motivation as any));
+    if (filters?.grade) conditions.push(eq(students.grade, filters.grade));
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const byBehavior = await db
+      .select({ type: incidents.type, count: count() })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(incidents.type);
+
+    const byLocation = await db
+      .select({ location: incidents.location, count: count() })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(incidents.location);
+
+    const byTimeOfDay = await db
+      .select({ timeOfDay: incidents.timeOfDay, count: count() })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(incidents.timeOfDay);
+
+    const byDayOfWeek = await db
+      .select({
+        dayOfWeek: sql<number>`extract(dow from ${incidents.occurredAt})`.as('day_of_week'),
+        count: count()
+      })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(sql`extract(dow from ${incidents.occurredAt})`);
+
+    const byMotivation = await db
+      .select({ motivation: incidents.motivation, count: count() })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(incidents.motivation);
+
+    const byMonth = await db
+      .select({
+        month: sql<string>`to_char(${incidents.occurredAt}, 'YYYY-MM')`.as('month'),
+        count: count()
+      })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(sql`to_char(${incidents.occurredAt}, 'YYYY-MM')`)
+      .orderBy(sql`to_char(${incidents.occurredAt}, 'YYYY-MM')`);
+
+    const topStudents = await db
+      .select({
+        studentId: students.id,
+        firstName: students.firstName,
+        lastName: students.lastName,
+        grade: students.grade,
+        count: count()
+      })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(students.id, students.firstName, students.lastName, students.grade)
+      .orderBy(desc(count()))
+      .limit(10);
+
+    const totalResult = await db
+      .select({ count: count() })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause);
+
+    const totalReferrals = Number(totalResult[0]?.count || 0);
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    return {
+      byBehavior: byBehavior.map(r => ({ type: r.type, count: Number(r.count) })),
+      byLocation: byLocation.filter(r => r.location).map(r => ({ location: r.location!, count: Number(r.count) })),
+      byTimeOfDay: byTimeOfDay.filter(r => r.timeOfDay).map(r => ({ timeOfDay: r.timeOfDay!, count: Number(r.count) })),
+      byDayOfWeek: byDayOfWeek.map(r => ({
+        dayOfWeek: Number(r.dayOfWeek),
+        dayName: dayNames[Number(r.dayOfWeek)] || 'Unknown',
+        count: Number(r.count)
+      })),
+      byMotivation: byMotivation.filter(r => r.motivation).map(r => ({ motivation: r.motivation!, count: Number(r.count) })),
+      byMonth: byMonth.filter(r => r.month).map(r => ({ month: r.month!, count: Number(r.count) })),
+      topStudents: topStudents.map(r => ({
+        studentId: r.studentId,
+        firstName: r.firstName,
+        lastName: r.lastName,
+        grade: r.grade,
+        count: Number(r.count)
+      })),
+      totalReferrals,
+      avgPerSchoolDay: totalReferrals > 0 ? Math.round((totalReferrals / Math.max(1, byDayOfWeek.filter(d => Number(d.dayOfWeek) >= 1 && Number(d.dayOfWeek) <= 5).length || 1)) * 10) / 10 : 0,
+    };
+  }
+
+  async getEquityReport(filters?: SwisFilters): Promise<EquityReportResult> {
+    const conditions = [];
+    if (filters?.dateFrom) conditions.push(gte(incidents.occurredAt, new Date(filters.dateFrom)));
+    if (filters?.dateTo) conditions.push(lte(incidents.occurredAt, new Date(filters.dateTo)));
+    if (filters?.type) conditions.push(eq(incidents.type, filters.type as any));
+    if (filters?.location) conditions.push(eq(incidents.location, filters.location as any));
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const byEthnicityReferrals = await db
+      .select({ ethnicity: students.ethnicity, count: count() })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(students.ethnicity);
+
+    const byEthnicityStudents = await db
+      .select({ ethnicity: students.ethnicity, count: count() })
+      .from(students)
+      .groupBy(students.ethnicity);
+
+    const byGenderReferrals = await db
+      .select({ gender: students.gender, count: count() })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(students.gender);
+
+    const byGenderStudents = await db
+      .select({ gender: students.gender, count: count() })
+      .from(students)
+      .groupBy(students.gender);
+
+    const byIepReferrals = await db
+      .select({ iepStatus: students.iepStatus, count: count() })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(students.iepStatus);
+
+    const byIepStudents = await db
+      .select({ iepStatus: students.iepStatus, count: count() })
+      .from(students)
+      .groupBy(students.iepStatus);
+
+    const byGradeReferrals = await db
+      .select({ grade: students.grade, count: count() })
+      .from(incidents)
+      .innerJoin(students, eq(incidents.studentId, students.id))
+      .where(whereClause)
+      .groupBy(students.grade);
+
+    const byGradeStudents = await db
+      .select({ grade: students.grade, count: count() })
+      .from(students)
+      .groupBy(students.grade);
+
+    function buildEquityData<T extends string | number | boolean>(
+      referrals: { [key: string]: any; count: number | bigint }[],
+      studentCounts: { [key: string]: any; count: number | bigint }[],
+      key: string
+    ) {
+      const studentMap = new Map(studentCounts.map(s => [String(s[key]), Number(s.count)]));
+      return referrals.map(r => {
+        const sc = studentMap.get(String(r[key])) || 1;
+        return {
+          [key]: r[key],
+          referralCount: Number(r.count),
+          studentCount: sc,
+          rate: Math.round((Number(r.count) / sc) * 100) / 100,
+        };
+      }) as any;
+    }
+
+    return {
+      byEthnicity: buildEquityData(byEthnicityReferrals, byEthnicityStudents, 'ethnicity'),
+      byGender: buildEquityData(byGenderReferrals, byGenderStudents, 'gender'),
+      byIep: buildEquityData(byIepReferrals, byIepStudents, 'iepStatus'),
+      byGrade: buildEquityData(byGradeReferrals, byGradeStudents, 'grade'),
     };
   }
 

@@ -2,7 +2,14 @@
 
 ## Overview
 
-School Insight is a school safety and incident management platform designed for K-12 education. It allows teachers, office staff, and district administrators to log student behavioral incidents, track interventions, view analytics dashboards, and optionally integrate with the Aeries Student Information System (SIS). The application uses role-based access control with three tiers: Teacher, Office, and District Admin.
+School Insight is a PBIS-aligned school safety and incident management platform designed for K-12 education, inspired by the SWIS (School-Wide Information System) from PBISApps.org. It allows teachers, office staff, and district administrators to log SWIS-standard Office Discipline Referrals (ODRs), track interventions, view SWIS-style analytics dashboards with drill-down filtering, generate equity reports, and optionally integrate with the Aeries Student Information System (SIS). The application uses role-based access control with three tiers: Teacher, Office, and District Admin.
+
+### SWIS-Inspired Features
+- **Office Discipline Referral (ODR) Form**: Structured Who/What/When/Where entry with standardized fields (location, motivation, admin action, time of day, others involved)
+- **SWIS Reports Dashboard** (`/analytics`): Filterable analytics with reports by problem behavior, location, time of day, day of week, monthly trend, possible motivation, and top students
+- **Equity Reports**: Disproportionality analysis by race/ethnicity, gender, IEP status, and grade level (district admin only)
+- **Drill-Down Filters**: Date range, behavior type, location, motivation, grade-level filtering across all reports
+- **Student Demographics**: Gender, ethnicity, IEP status, and EL status tracked for equity analysis
 
 ## User Preferences
 
@@ -38,7 +45,7 @@ Preferred communication style: Simple, everyday language.
 - **ORM**: Drizzle ORM with PostgreSQL dialect
 - **Schema Management**: `drizzle-kit push` for schema migrations (no migration files needed for dev)
 - **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title), `students`, `incidents`, `interventions`, `aeries_config`
-- **Enums**: PostgreSQL enums for `user_role` (teacher/office/district_admin), `incident_type`, `intervention_type`
+- **Enums**: PostgreSQL enums for `user_role` (teacher/office/district_admin), `incident_type`, `intervention_type`, `incident_location`, `incident_motivation`, `admin_action`, `time_of_day`
 
 ### Authentication & Authorization
 - **Auth Provider**: Replit Auth via OpenID Connect (OIDC)

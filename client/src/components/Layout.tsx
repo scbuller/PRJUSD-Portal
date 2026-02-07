@@ -11,7 +11,8 @@ import {
   Menu,
   School,
   ClipboardList,
-  Database
+  Database,
+  BarChart3
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,9 +62,10 @@ export function Layout({ children }: { children: ReactNode }) {
 
       {(isOffice || isDistrict) && (
         <>
+          <NavItem href="/incidents/new" icon={PlusCircle} label="New Referral" />
           <NavItem href="/incidents" icon={ClipboardList} label="All Incidents" />
           <NavItem href="/students" icon={Users} label="Students" />
-          {isOffice && <NavItem href="/incidents/new" icon={PlusCircle} label="New Incident" />}
+          <NavItem href="/analytics" icon={BarChart3} label="SWIS Reports" />
           {isDistrict && <NavItem href="/aeries" icon={Database} label="Aeries SIS" />}
         </>
       )}
@@ -90,7 +92,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="mt-auto p-6 border-t border-border bg-muted/30">
           <div className="flex items-center gap-3 mb-4">
             <Avatar className="h-10 w-10 border-2 border-background shadow-sm">
-              <AvatarImage src={user?.profileImageUrl} />
+              <AvatarImage src={user?.profileImageUrl || undefined} />
               <AvatarFallback>{user?.firstName?.[0]}{user?.lastName?.[0]}</AvatarFallback>
             </Avatar>
             <div className="overflow-hidden">

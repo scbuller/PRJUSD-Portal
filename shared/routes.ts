@@ -151,6 +151,45 @@ export const api = {
     },
   },
 
+  // SWIS Analytics
+  swis: {
+    analytics: {
+      method: 'GET' as const,
+      path: '/api/analytics/swis' as const,
+      responses: {
+        200: z.object({
+          byBehavior: z.array(z.object({ type: z.string(), count: z.number() })),
+          byLocation: z.array(z.object({ location: z.string(), count: z.number() })),
+          byTimeOfDay: z.array(z.object({ timeOfDay: z.string(), count: z.number() })),
+          byDayOfWeek: z.array(z.object({ dayOfWeek: z.number(), dayName: z.string(), count: z.number() })),
+          byMotivation: z.array(z.object({ motivation: z.string(), count: z.number() })),
+          byMonth: z.array(z.object({ month: z.string(), count: z.number() })),
+          topStudents: z.array(z.object({
+            studentId: z.number(),
+            firstName: z.string(),
+            lastName: z.string(),
+            grade: z.number(),
+            count: z.number(),
+          })),
+          totalReferrals: z.number(),
+          avgPerSchoolDay: z.number(),
+        }),
+      },
+    },
+    equity: {
+      method: 'GET' as const,
+      path: '/api/analytics/equity' as const,
+      responses: {
+        200: z.object({
+          byEthnicity: z.array(z.object({ ethnicity: z.string(), referralCount: z.number(), studentCount: z.number(), rate: z.number() })),
+          byGender: z.array(z.object({ gender: z.string(), referralCount: z.number(), studentCount: z.number(), rate: z.number() })),
+          byIep: z.array(z.object({ iepStatus: z.boolean(), referralCount: z.number(), studentCount: z.number(), rate: z.number() })),
+          byGrade: z.array(z.object({ grade: z.number(), referralCount: z.number(), studentCount: z.number(), rate: z.number() })),
+        }),
+      },
+    },
+  },
+
   // Aeries Integration
   aeries: {
     getConfig: {

@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { insertIncidentSchema, incidentTypeEnum } from "@shared/schema";
+import { insertIncidentSchema, incidentTypeEnum, incidentLocationEnum, incidentMotivationEnum, adminActionEnum } from "@shared/schema";
 import { useStudents } from "@/hooks/use-students";
 import { useCreateIncident } from "@/hooks/use-incidents";
 import { Button } from "@/components/ui/button";
@@ -25,12 +25,30 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { useLocation } from "wouter";
+import { Separator } from "@/components/ui/separator";
 
-// Extended schema to handle type conversions from string inputs
 const formSchema = insertIncidentSchema.extend({
   studentId: z.coerce.number({ required_error: "Student is required" }),
   occurredAt: z.coerce.date().optional(),
+  location: z.string().optional().nullable(),
+  motivation: z.string().optional().nullable(),
+  adminAction: z.string().optional().nullable(),
+  othersInvolved: z.string().optional().nullable(),
+  timeOfDay: z.string().optional().nullable(),
 });
+
+const TIME_OF_DAY_OPTIONS = [
+  { value: "before_school", label: "Before School" },
+  { value: "morning", label: "Morning (Period 1-2)" },
+  { value: "mid_morning", label: "Mid-Morning (Period 3-4)" },
+  { value: "lunch", label: "Lunch / Nutrition" },
+  { value: "afternoon", label: "Afternoon (Period 5-6)" },
+  { value: "after_school", label: "After School" },
+];
+
+function formatEnumLabel(value: string): string {
+  return value.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
 
 export function IncidentForm() {
   const { data: students, isLoading: loadingStudents } = useStudents();
@@ -43,13 +61,17 @@ export function IncidentForm() {
     defaultValues: {
       type: "behavioral",
       description: "",
-      location: "",
+      location: undefined,
+      motivation: undefined,
+      adminAction: undefined,
+      othersInvolved: "",
+      timeOfDay: undefined,
     },
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
-      await createIncident.mutateAsync(values);
+      await createIncident.mutateAsync(values as any);
       toast({
         title: "Incident Reported",
         description: "The incident has been successfully recorded.",
@@ -67,14 +89,18 @@ export function IncidentForm() {
   return (
     <div className="bg-card border border-border rounded-xl p-6 md:p-8 shadow-sm">
       <div className="mb-6">
-        <h2 className="text-xl font-bold font-display">Incident Details</h2>
-        <p className="text-sm text-muted-foreground">Please provide accurate information regarding the event.</p>
+        <h2 className="text-xl font-bold font-display">Office Discipline Referral</h2>
+        <p className="text-sm text-muted-foreground">Complete the referral form using the SWIS-standard fields below.</p>
       </div>
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Who</h3>
+            <Separator />
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Student Selection */}
             <FormField
               control={form.control}
               name="studentId"
@@ -87,7 +113,7 @@ export function IncidentForm() {
                     disabled={loadingStudents}
                   >
                     <FormControl>
-                      <SelectTrigger>
+                      <SelectTrigger data-testid="select-student">
                         <SelectValue placeholder={loadingStudents ? "Loading..." : "Select student"} />
                       </SelectTrigger>
                     </FormControl>
@@ -104,23 +130,48 @@ export function IncidentForm() {
               )}
             />
 
-            {/* Type Selection */}
+            <FormField
+              control={form.control}
+              name="othersInvolved"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Others Involved</FormLabel>
+                  <FormControl>
+                    <Input 
+                      data-testid="input-others-involved"
+                      placeholder="Names of other students involved" 
+                      {...field} 
+                      value={field.value || ""}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">What</h3>
+            <Separator />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <FormField
               control={form.control}
               name="type"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Incident Type</FormLabel>
+                  <FormLabel>Problem Behavior</FormLabel>
                   <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl>
-                      <SelectTrigger>
+                      <SelectTrigger data-testid="select-type">
                         <SelectValue placeholder="Select type" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {incidentTypeEnum.enumValues.map((type) => (
-                        <SelectItem key={type} value={type} className="capitalize">
-                          {type}
+                        <SelectItem key={type} value={type}>
+                          {formatEnumLabel(type)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -130,22 +181,38 @@ export function IncidentForm() {
               )}
             />
 
-            {/* Location */}
             <FormField
               control={form.control}
-              name="location"
+              name="motivation"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Location</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. Classroom 101, Cafeteria" {...field} />
-                  </FormControl>
+                  <FormLabel>Possible Motivation</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value || undefined}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-motivation">
+                        <SelectValue placeholder="Select motivation" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {incidentMotivationEnum.enumValues.map((m) => (
+                        <SelectItem key={m} value={m}>
+                          {formatEnumLabel(m)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}
             />
+          </div>
 
-            {/* Date */}
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">When & Where</h3>
+            <Separator />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <FormField
               control={form.control}
               name="occurredAt"
@@ -154,6 +221,7 @@ export function IncidentForm() {
                   <FormLabel>Date & Time</FormLabel>
                   <FormControl>
                     <Input 
+                      data-testid="input-occurred-at"
                       type="datetime-local" 
                       {...field} 
                       value={field.value ? new Date(field.value).toISOString().slice(0, 16) : ""}
@@ -164,9 +232,63 @@ export function IncidentForm() {
                 </FormItem>
               )}
             />
+
+            <FormField
+              control={form.control}
+              name="timeOfDay"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Time of Day</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value || undefined}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-time-of-day">
+                        <SelectValue placeholder="Select period" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {TIME_OF_DAY_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="location"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Location</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value || undefined}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-location">
+                        <SelectValue placeholder="Select location" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {incidentLocationEnum.enumValues.map((loc) => (
+                        <SelectItem key={loc} value={loc}>
+                          {formatEnumLabel(loc)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
           </div>
 
-          {/* Description */}
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Details</h3>
+            <Separator />
+          </div>
+
           <FormField
             control={form.control}
             name="description"
@@ -175,11 +297,42 @@ export function IncidentForm() {
                 <FormLabel>Description</FormLabel>
                 <FormControl>
                   <Textarea 
+                    data-testid="input-description"
                     placeholder="Describe the incident in detail..." 
                     className="min-h-[120px] resize-y"
                     {...field} 
                   />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Administrative Decision</h3>
+            <Separator />
+          </div>
+
+          <FormField
+            control={form.control}
+            name="adminAction"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Action Taken</FormLabel>
+                <Select onValueChange={field.onChange} defaultValue={field.value || undefined}>
+                  <FormControl>
+                    <SelectTrigger data-testid="select-admin-action">
+                      <SelectValue placeholder="Select action taken" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {adminActionEnum.enumValues.map((action) => (
+                      <SelectItem key={action} value={action}>
+                        {formatEnumLabel(action)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <FormMessage />
               </FormItem>
             )}
@@ -191,20 +344,21 @@ export function IncidentForm() {
               variant="outline" 
               onClick={() => setLocation("/")}
               disabled={createIncident.isPending}
+              data-testid="button-cancel"
             >
               Cancel
             </Button>
             <Button 
               type="submit" 
               disabled={createIncident.isPending}
-              className="px-8"
+              data-testid="button-submit"
             >
               {createIncident.isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Submitting...
                 </>
               ) : (
-                "Submit Report"
+                "Submit Referral"
               )}
             </Button>
           </div>

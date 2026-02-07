@@ -138,6 +138,44 @@ export async function registerRoutes(
     res.json(stats);
   });
 
+  // --- SWIS Analytics ---
+  app.get(api.swis.analytics.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const filters: any = {};
+    if (req.query.dateFrom) filters.dateFrom = req.query.dateFrom;
+    if (req.query.dateTo) filters.dateTo = req.query.dateTo;
+    if (req.query.grade) filters.grade = Number(req.query.grade);
+    if (req.query.location) filters.location = req.query.location;
+    if (req.query.type) filters.type = req.query.type;
+    if (req.query.motivation) filters.motivation = req.query.motivation;
+    if (req.query.timeOfDay) filters.timeOfDay = req.query.timeOfDay;
+
+    const data = await storage.getSwisAnalytics(filters);
+    res.json(data);
+  });
+
+  app.get(api.swis.equity.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin') {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const filters: any = {};
+    if (req.query.dateFrom) filters.dateFrom = req.query.dateFrom;
+    if (req.query.dateTo) filters.dateTo = req.query.dateTo;
+    if (req.query.type) filters.type = req.query.type;
+    if (req.query.location) filters.location = req.query.location;
+
+    const data = await storage.getEquityReport(filters);
+    res.json(data);
+  });
+
   // --- Aeries Integration ---
   app.get(api.aeries.getConfig.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
@@ -220,17 +258,46 @@ export async function registerRoutes(
 }
 
 async function seedDatabase() {
-  const students = await storage.getStudents();
-  if (students.length === 0) {
-    console.log("Seeding database...");
+  const existingStudents = await storage.getStudents();
+  if (existingStudents.length === 0) {
+    console.log("Seeding database with SWIS demo data...");
     
-    // Create dummy students
-    const s1 = await storage.createStudent({ firstName: "Alice", lastName: "Smith", studentId: "S1001", grade: 9 });
-    const s2 = await storage.createStudent({ firstName: "Bob", lastName: "Jones", studentId: "S1002", grade: 10 });
-    const s3 = await storage.createStudent({ firstName: "Charlie", lastName: "Brown", studentId: "S1003", grade: 8 });
+    const s1 = await storage.createStudent({ firstName: "Alice", lastName: "Smith", studentId: "S1001", grade: 9, gender: "female", ethnicity: "white", iepStatus: false, elStatus: false });
+    const s2 = await storage.createStudent({ firstName: "Bob", lastName: "Jones", studentId: "S1002", grade: 10, gender: "male", ethnicity: "black_african_american", iepStatus: false, elStatus: false });
+    const s3 = await storage.createStudent({ firstName: "Charlie", lastName: "Brown", studentId: "S1003", grade: 8, gender: "male", ethnicity: "hispanic_latino", iepStatus: true, elStatus: true });
+    const s4 = await storage.createStudent({ firstName: "Diana", lastName: "Garcia", studentId: "S1004", grade: 9, gender: "female", ethnicity: "hispanic_latino", iepStatus: false, elStatus: false });
+    const s5 = await storage.createStudent({ firstName: "Ethan", lastName: "Lee", studentId: "S1005", grade: 11, gender: "male", ethnicity: "asian", iepStatus: false, elStatus: false });
+    const s6 = await storage.createStudent({ firstName: "Fatima", lastName: "Ahmed", studentId: "S1006", grade: 10, gender: "female", ethnicity: "two_or_more", iepStatus: true, elStatus: false });
+    const s7 = await storage.createStudent({ firstName: "George", lastName: "Williams", studentId: "S1007", grade: 8, gender: "male", ethnicity: "white", iepStatus: false, elStatus: false });
+    const s8 = await storage.createStudent({ firstName: "Hannah", lastName: "Nguyen", studentId: "S1008", grade: 12, gender: "female", ethnicity: "asian", iepStatus: false, elStatus: false });
 
-    // Note: We can't easily seed incidents linked to *specific users* because we don't know the Replit Auth IDs ahead of time.
-    // We will rely on users creating data.
-    console.log("Seeding complete.");
+    // Seed incidents with SWIS-standard fields for demo analytics
+    const demoReporterId = "demo-seed";
+    const incidentData = [
+      { studentId: s1.id, type: "behavioral" as const, location: "classroom" as const, motivation: "avoid_task" as const, adminAction: "conference_with_student" as const, timeOfDay: "morning", description: "Disruptive behavior during math class", occurredAt: new Date("2026-01-06T09:30:00") },
+      { studentId: s2.id, type: "behavioral" as const, location: "hallway" as const, motivation: "obtain_peer_attention" as const, adminAction: "loss_of_privilege" as const, timeOfDay: "mid_morning", description: "Running and shoving in hallway between classes", occurredAt: new Date("2026-01-07T10:15:00") },
+      { studentId: s3.id, type: "bullying" as const, location: "cafeteria" as const, motivation: "obtain_peer_attention" as const, adminAction: "parent_contact" as const, timeOfDay: "lunch", description: "Verbal harassment toward another student", occurredAt: new Date("2026-01-08T12:00:00") },
+      { studentId: s1.id, type: "behavioral" as const, location: "classroom" as const, motivation: "avoid_task" as const, adminAction: "detention" as const, timeOfDay: "afternoon", description: "Refused to complete assignment, disrupted class", occurredAt: new Date("2026-01-10T13:45:00") },
+      { studentId: s4.id, type: "attendance" as const, location: "office" as const, motivation: "unknown" as const, adminAction: "parent_contact" as const, timeOfDay: "morning", description: "Third unexcused tardy this week", occurredAt: new Date("2026-01-13T08:15:00") },
+      { studentId: s5.id, type: "academic" as const, location: "classroom" as const, motivation: "avoid_task" as const, adminAction: "conference_with_student" as const, timeOfDay: "afternoon", description: "Academic dishonesty on chemistry exam", occurredAt: new Date("2026-01-14T14:30:00") },
+      { studentId: s2.id, type: "behavioral" as const, location: "gym" as const, motivation: "obtain_peer_attention" as const, adminAction: "time_in_office" as const, timeOfDay: "mid_morning", description: "Unsafe behavior during PE", occurredAt: new Date("2026-01-15T10:00:00") },
+      { studentId: s6.id, type: "behavioral" as const, location: "classroom" as const, motivation: "sensory" as const, adminAction: "referral_to_counselor" as const, timeOfDay: "morning", description: "Emotional outburst, left classroom without permission", occurredAt: new Date("2026-01-16T09:00:00") },
+      { studentId: s3.id, type: "behavioral" as const, location: "playground" as const, motivation: "obtain_item" as const, adminAction: "restitution" as const, timeOfDay: "lunch", description: "Took another student's basketball, refused to return", occurredAt: new Date("2026-01-20T12:30:00") },
+      { studentId: s7.id, type: "other" as const, location: "bus" as const, motivation: "obtain_peer_attention" as const, adminAction: "bus_suspension" as const, timeOfDay: "after_school", description: "Threw objects on bus, safety concern", occurredAt: new Date("2026-01-21T15:30:00") },
+      { studentId: s1.id, type: "behavioral" as const, location: "hallway" as const, motivation: "avoid_adult" as const, adminAction: "in_school_suspension" as const, timeOfDay: "mid_morning", description: "Defiance toward staff member in hallway", occurredAt: new Date("2026-01-22T10:45:00") },
+      { studentId: s2.id, type: "bullying" as const, location: "restroom" as const, motivation: "obtain_peer_attention" as const, adminAction: "out_of_school_suspension" as const, timeOfDay: "afternoon", description: "Physical altercation in restroom", occurredAt: new Date("2026-01-23T14:00:00") },
+      { studentId: s8.id, type: "attendance" as const, location: "office" as const, motivation: "unknown" as const, adminAction: "parent_contact" as const, timeOfDay: "morning", description: "Excessive absences, 5th this month", occurredAt: new Date("2026-01-27T08:00:00") },
+      { studentId: s4.id, type: "behavioral" as const, location: "library" as const, motivation: "avoid_task" as const, adminAction: "loss_of_privilege" as const, timeOfDay: "afternoon", description: "Using phone during study hall despite warnings", occurredAt: new Date("2026-01-28T13:15:00") },
+      { studentId: s3.id, type: "behavioral" as const, location: "classroom" as const, motivation: "obtain_peer_attention" as const, adminAction: "behavior_contract" as const, timeOfDay: "morning", description: "Third classroom disruption this month", occurredAt: new Date("2026-01-29T09:30:00") },
+      { studentId: s5.id, type: "other" as const, location: "parking_lot" as const, motivation: "unknown" as const, adminAction: "conference_with_student" as const, timeOfDay: "before_school", description: "Skateboarding in parking lot, safety violation", occurredAt: new Date("2026-02-03T07:45:00") },
+      { studentId: s2.id, type: "behavioral" as const, location: "cafeteria" as const, motivation: "obtain_item" as const, adminAction: "community_service" as const, timeOfDay: "lunch", description: "Food throwing incident in cafeteria", occurredAt: new Date("2026-02-04T12:15:00") },
+      { studentId: s6.id, type: "behavioral" as const, location: "classroom" as const, motivation: "avoid_task" as const, adminAction: "referral_to_counselor" as const, timeOfDay: "afternoon", description: "Shutdown behavior, refusing to participate", occurredAt: new Date("2026-02-05T14:15:00") },
+    ];
+
+    for (const data of incidentData) {
+      await storage.createIncident({ ...data, reporterId: demoReporterId });
+    }
+
+    console.log("SWIS demo seeding complete: 8 students, 18 incidents.");
   }
 }

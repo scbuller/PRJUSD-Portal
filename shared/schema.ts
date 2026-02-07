@@ -13,6 +13,27 @@ export const userRoleEnum = pgEnum('user_role', ['teacher', 'office', 'district_
 export const incidentTypeEnum = pgEnum('incident_type', ['behavioral', 'attendance', 'academic', 'bullying', 'other']);
 export const interventionTypeEnum = pgEnum('intervention_type', ['counseling', 'parent_conference', 'detention', 'suspension', 'referral', 'other']);
 
+// SWIS-inspired enums
+export const incidentLocationEnum = pgEnum('incident_location', [
+  'classroom', 'hallway', 'cafeteria', 'playground', 'bus', 'restroom',
+  'gym', 'parking_lot', 'office', 'library', 'auditorium', 'other'
+]);
+export const incidentMotivationEnum = pgEnum('incident_motivation', [
+  'obtain_peer_attention', 'obtain_adult_attention', 'obtain_item',
+  'avoid_task', 'avoid_peer', 'avoid_adult', 'sensory', 'unknown'
+]);
+export const adminActionEnum = pgEnum('admin_action', [
+  'conference_with_student', 'parent_contact', 'loss_of_privilege',
+  'time_in_office', 'in_school_suspension', 'out_of_school_suspension',
+  'detention', 'community_service', 'behavior_contract', 'bus_suspension',
+  'expulsion', 'referral_to_counselor', 'restitution', 'other', 'none'
+]);
+export const genderEnum = pgEnum('student_gender', ['male', 'female', 'non_binary', 'not_specified']);
+export const ethnicityEnum = pgEnum('student_ethnicity', [
+  'hispanic_latino', 'american_indian', 'asian', 'black_african_american',
+  'pacific_islander', 'white', 'two_or_more', 'not_specified'
+]);
+
 // Tables
 export const profiles = pgTable("profiles", {
   id: serial("id").primaryKey(),
@@ -36,18 +57,26 @@ export const students = pgTable("students", {
   lastName: text("last_name").notNull(),
   studentId: text("student_id").notNull().unique(),
   grade: integer("grade").notNull(),
-  aeriesId: text("aeries_id"), // SIS mapping
+  gender: genderEnum("gender").default('not_specified'),
+  ethnicity: ethnicityEnum("ethnicity").default('not_specified'),
+  iepStatus: boolean("iep_status").default(false),
+  elStatus: boolean("el_status").default(false),
+  aeriesId: text("aeries_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const incidents = pgTable("incidents", {
   id: serial("id").primaryKey(),
   studentId: integer("student_id").notNull().references(() => students.id),
-  reporterId: varchar("reporter_id").notNull(), // Link to users table
+  reporterId: varchar("reporter_id").notNull(),
   type: incidentTypeEnum("type").notNull(),
   description: text("description").notNull(),
-  location: text("location"),
-  aeriesIncidentId: integer("aeries_incident_id"), // SIS mapping
+  location: incidentLocationEnum("location"),
+  motivation: incidentMotivationEnum("motivation"),
+  adminAction: adminActionEnum("admin_action"),
+  othersInvolved: text("others_involved"),
+  timeOfDay: text("time_of_day"),
+  aeriesIncidentId: integer("aeries_incident_id"),
   occurredAt: timestamp("occurred_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
 });
