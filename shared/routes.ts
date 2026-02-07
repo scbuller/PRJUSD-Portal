@@ -293,6 +293,30 @@ export const api = {
     },
   },
 
+  // At-Risk Alerts
+  alerts: {
+    atRisk: {
+      method: 'GET' as const,
+      path: '/api/alerts/at-risk' as const,
+      responses: {
+        200: z.array(z.object({
+          studentId: z.number(),
+          firstName: z.string(),
+          lastName: z.string(),
+          grade: z.number(),
+          totalReferrals: z.number(),
+          majorReferrals: z.number(),
+          last30Days: z.number(),
+          last7Days: z.number(),
+          riskLevel: z.enum(['high', 'moderate', 'watch']),
+          triggers: z.array(z.string()),
+          hasCicoPlan: z.boolean(),
+          hasIntervention: z.boolean(),
+        })),
+      },
+    },
+  },
+
   // Aeries Integration
   aeries: {
     getConfig: {

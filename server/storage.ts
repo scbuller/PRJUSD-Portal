@@ -81,6 +81,22 @@ export interface IStorage extends IAuthStorage {
   createCicoDailyReport(report: InsertCicoDailyReport): Promise<CicoDailyReport>;
   updateCicoDailyReport(id: number, updates: Partial<CicoDailyReport>): Promise<CicoDailyReport>;
 
+  // At-Risk Alerts
+  getAtRiskStudents(): Promise<{
+    studentId: number;
+    firstName: string;
+    lastName: string;
+    grade: number;
+    totalReferrals: number;
+    majorReferrals: number;
+    last30Days: number;
+    last7Days: number;
+    riskLevel: 'high' | 'moderate' | 'watch';
+    triggers: string[];
+    hasCicoPlan: boolean;
+    hasIntervention: boolean;
+  }[]>;
+
   // Aeries Config
   getAeriesConfig(): Promise<AeriesConfig | undefined>;
   upsertAeriesConfig(config: InsertAeriesConfig): Promise<AeriesConfig>;
@@ -569,6 +585,89 @@ export class DatabaseStorage implements IStorage {
   async updateCicoDailyReport(id: number, updates: Partial<CicoDailyReport>): Promise<CicoDailyReport> {
     const [updated] = await db.update(cicoDailyReports).set(updates).where(eq(cicoDailyReports.id, id)).returning();
     return updated;
+  }
+
+  // At-Risk Alerts
+  async getAtRiskStudents() {
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+    const allStudentsList = await db.select().from(students);
+
+    const results: {
+      studentId: number;
+      firstName: string;
+      lastName: string;
+      grade: number;
+      totalReferrals: number;
+      majorReferrals: number;
+      last30Days: number;
+      last7Days: number;
+      riskLevel: 'high' | 'moderate' | 'watch';
+      triggers: string[];
+      hasCicoPlan: boolean;
+      hasIntervention: boolean;
+    }[] = [];
+
+    for (const student of allStudentsList) {
+      const studentIncidents = await db.select().from(incidents).where(eq(incidents.studentId, student.id));
+
+      const totalReferrals = studentIncidents.length;
+      if (totalReferrals === 0) continue;
+
+      const majorReferrals = studentIncidents.filter(i => i.referralLevel === 'major').length;
+      const last30Days = studentIncidents.filter(i => i.occurredAt && i.occurredAt >= thirtyDaysAgo).length;
+      const last7Days = studentIncidents.filter(i => i.occurredAt && i.occurredAt >= sevenDaysAgo).length;
+
+      const triggers: string[] = [];
+      let riskLevel: 'high' | 'moderate' | 'watch' | null = null;
+
+      if (majorReferrals >= 5 || last30Days >= 5) {
+        riskLevel = 'high';
+        if (majorReferrals >= 5) triggers.push(`${majorReferrals} major referrals total`);
+        if (last30Days >= 5) triggers.push(`${last30Days} referrals in last 30 days`);
+      } else if (majorReferrals >= 3 || last30Days >= 3 || last7Days >= 2) {
+        riskLevel = 'moderate';
+        if (majorReferrals >= 3) triggers.push(`${majorReferrals} major referrals total`);
+        if (last30Days >= 3) triggers.push(`${last30Days} referrals in last 30 days`);
+        if (last7Days >= 2) triggers.push(`${last7Days} referrals in last 7 days`);
+      } else if (totalReferrals >= 2 || majorReferrals >= 1) {
+        riskLevel = 'watch';
+        if (totalReferrals >= 2) triggers.push(`${totalReferrals} total referrals`);
+        if (majorReferrals >= 1) triggers.push(`${majorReferrals} major referral(s)`);
+      }
+
+      if (!riskLevel) continue;
+
+      const activeCico = await db.select().from(cicoPlans).where(
+        and(eq(cicoPlans.studentId, student.id), eq(cicoPlans.status, 'active'))
+      );
+      const studentInterventions = await db.select().from(interventions).where(eq(interventions.studentId, student.id));
+
+      results.push({
+        studentId: student.id,
+        firstName: student.firstName,
+        lastName: student.lastName,
+        grade: student.grade,
+        totalReferrals,
+        majorReferrals,
+        last30Days,
+        last7Days,
+        riskLevel,
+        triggers,
+        hasCicoPlan: activeCico.length > 0,
+        hasIntervention: studentInterventions.length > 0,
+      });
+    }
+
+    results.sort((a, b) => {
+      const riskOrder = { high: 0, moderate: 1, watch: 2 };
+      if (riskOrder[a.riskLevel] !== riskOrder[b.riskLevel]) return riskOrder[a.riskLevel] - riskOrder[b.riskLevel];
+      return b.totalReferrals - a.totalReferrals;
+    });
+
+    return results;
   }
 
   // Aeries Config

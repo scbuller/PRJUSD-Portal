@@ -17,6 +17,7 @@ import SwisAnalytics from "@/pages/SwisAnalytics";
 import StudentProfile from "@/pages/StudentProfile";
 import PositiveBehaviors from "@/pages/PositiveBehaviors";
 import CicoTracking from "@/pages/CicoTracking";
+import AtRiskAlerts from "@/pages/AtRiskAlerts";
 import NotFound from "@/pages/NotFound";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -66,6 +67,9 @@ function Router() {
       </Route>
       <Route path="/cico">
         <ProtectedRoute component={CicoTracking} />
+      </Route>
+      <Route path="/alerts">
+        <ProtectedRoute component={AtRiskAlerts} />
       </Route>
       <Route path="/analytics">
         <ProtectedRoute component={SwisAnalytics} />

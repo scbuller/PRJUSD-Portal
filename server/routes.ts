@@ -266,6 +266,17 @@ export async function registerRoutes(
     }
   });
 
+  // --- At-Risk Alerts ---
+  app.get(api.alerts.atRisk.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    const alerts = await storage.getAtRiskStudents();
+    res.json(alerts);
+  });
+
   // --- Aeries Integration ---
   app.get(api.aeries.getConfig.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
