@@ -1,0 +1,120 @@
+# PRJUSD IT Asset Manager
+
+## Overview
+Comprehensive K12 IT ticketing and asset management system for Paso Robles Joint Unified School District (PRJUSD). Tracks IT tickets, device inventory, technician time, mileage between sites, student management with fines/insurance/AUP, classroom loaners, room/space management, and integrates with Google Admin Console, Microsoft Intune, Zoom, and Google Calendar. Includes Google SSO authentication with role-based access control.
+
+## Recent Changes
+- 2026-02-07: Renamed "Inventory" module to "Assets" throughout - routes (/inventory -> /assets), sidebar navigation, page titles, breadcrumbs, all navigation links
+- 2026-02-07: Added "Create Ticket" dialog on asset detail page pre-populating asset info (assetId, siteId, roomId) and assigned user's requestor details
+- 2026-02-07: Added asset_room_history table tracking room/space assignment changes with previousRoomId/newRoomId, previousSiteId/newSiteId, changedByUserId/Name, reason, timestamp; automatic logging in PATCH /api/assets/:id/tracked; GET /api/assets/:id/room-history endpoint; room history integrated into combined timeline view
+- 2026-02-07: Enhanced asset detail page with room selector (filtered by site), user-based owner selector from users table (assignedUserId), improved location display with separate Site and Room fields
+- 2026-02-07: Added duplicate asset tag detection system with duplicate_asset_tag_logs table, server-side validation on POST /api/assets checking current + historical tags, 409 conflict response with existing asset info, frontend conflict popup dialog with "View Existing Asset" navigation
+- 2026-02-07: Enhanced BarcodeScannerDialog with manual text input fallback, camera/keyboard mode toggle, improved error handling for devices without cameras
+- 2026-02-07: Added barcode scan button to "Add Asset" dialog on Inventory page, and /api/assets/check-tag/:tag endpoint for pre-submission tag validation
+- 2026-02-07: Added batch device check-in/check-out system with device_assignments and batch_sessions tables, barcode scanning workflows, sticky student mode, assignment history tracking, soft-delete with admin-only audit trail
+- 2026-02-07: Added "submit on behalf of" feature - onBehalfOfUserId column on tickets, toggle+user picker in create dialog, auto-fills requestorName/Email, role-gated server-side, displays in ticket list and detail views
+- 2026-02-07: Added multi-select ticket filters (Status, Priority, Type, Site, Created By, Assigned To, Team) with MultiSelectFilter component, teams array field on users table, and comment search toggle
+- 2026-02-07: Added Inventory Audit system with audit_sessions, audit_scans tables, room-level barcode scanning workflow, exception tracking (missing/unexpected/unknown), 4 audit modes
+- 2026-02-07: Added Compliance Engine with funding_restrictions, asset_events, compliance_reviews tables, Title I Schoolwide site toggle, E-Rate eligibility, asset restriction types
+- 2026-02-07: Added SLA configuration management in Settings with per-type/priority response/resolution targets, business hours support
+- 2026-02-07: Added Ticket Detail page (/tickets/:id) with Timeline, Followers, and Emails tabs, charge approval workflow display
+- 2026-02-07: Added ticket_followers, ticket_timeline, ticket_emails, sla_configs tables for ticket collaboration and SLA tracking
+- 2026-02-07: Added user emulation system with audit logging - EmulationProvider context, EmulationBanner component, start/stop emulation API endpoints
+- 2026-02-07: Enhanced time tracking with shift types (morning/evening), entry types (work/break/lunch), contactable status, anticipated return time, and Staff Status panel showing real-time availability
+- 2026-02-07: Added 15 granular user permissions system (accept_money, edit_fines, manage_rooms, manage_assets, manage_tickets, manage_users, manage_settings, manage_integrations, approve_tickets, approve_fines, approve_adjustments, view_reports, emulate_users, manage_insurance, manage_aup)
+- 2026-02-07: Added audit_logs table for tracking user actions and emulation sessions
+- 2026-02-07: Added deadline, ticketType, priorityLockedBy, SPED approval fields to tickets
+- 2026-02-07: Added poNumber, anticipatedEndOfLife, replacementCost to assets
+- 2026-02-07: Enhanced insurance with purchaserName/Email/Phone, academicYear, documentAcknowledged fields; redesigned to flat $25 premium
+- 2026-02-07: Implemented separate roles table with 15 granular permissions; users reference roles via roleId; 10 seeded system roles (student, parent, viewer, teacher, librarian, secretary, technician, principal, director, admin) with graduated permission sets
+- 2026-02-07: Added user_supervisors, user_sites, student_teachers junction tables for many-to-many supervision hierarchy, multi-site assignments, and student-teacher associations
+- 2026-02-07: Built unified Users page at /users with All/Students/Staff tabs, search, role/site filtering replacing separate Students page
+- 2026-02-07: Built User Detail page at /users/:id showing role info, site assignments, supervisors/direct reports hierarchy, student-teacher associations
+- 2026-02-07: Updated sidebar - replaced "Students" with "Users" under renamed "People" collapsible section
+- 2026-02-07: Split Settings into separate Users and Roles tabs; Roles tab has CRUD with permissions grid, system role protection; Users tab uses roleId-based role selection from roles table
+- 2026-02-07: Redesigned Settings page with tabs: Sites, Users, Roles, Integrations (sync configs), System (audit logs)
+- 2026-02-07: Added time range filter to Analytics (Today/Week/Month/Quarter/Year/All Time)
+- 2026-02-07: Added Facility tab and redesigned Lifecycle tab in Inventory with EOL projections and replacement cost summaries
+- 2026-02-07: Added ticket type field (general/maintenance/purchase_request/sped_request/curriculum/safety) with SPED workflow indicators
+- 2026-02-07: Migrated ticket statuses from PostgreSQL enum to text column with 11 statuses
+- 2026-02-07: Added 11 new database tables: rooms, students, parts_labor, ticket_approvals, fines, fine_payments, fine_adjustments, insurance_policies, aup_templates, aup_signatures, classroom_loaners
+- 2026-02-07: Added Room/Space Management, Student Management, Fines, Insurance, AUP, Classroom Loaners pages
+- 2026-02-07: Expanded user roles: admin, technician, principal, director, librarian, secretary, teacher, student, parent, viewer
+- 2026-02-07: Reorganized sidebar into Main, Student Management, Tracking, Communication, System sections
+
+## User Preferences
+- PRJUSD brand colors: Primary Red #E31B23 (hsl 356 85% 51%), Navy Blue #003B5C (hsl 203 100% 18%), Grey #757575
+- Fonts: Barlow for body/UI text, Didact Gothic for data tables
+- Official PRJUSD Window Color logo with tagline in sidebar
+
+## Project Architecture
+- **Frontend**: React + Vite, Wouter routing, TanStack Query, Shadcn UI, Recharts, Tailwind CSS
+- **Backend**: Express.js, Drizzle ORM, PostgreSQL (Neon)
+- **Auth**: Replit Auth (OpenID Connect), Google SSO, session-based with auth_users table
+- **Schema**: 26 tables total (12 original + 11 new + audit_logs + device_assignments + batch_sessions: rooms, students, parts_labor, ticket_approvals, fines, fine_payments, fine_adjustments, insurance_policies, aup_templates, aup_signatures, classroom_loaners, audit_logs, device_assignments, batch_sessions + auth_users, sessions)
+- **Pages**: Dashboard, Tickets, Inventory, Rooms, Students, Fines, Insurance, AUP, Loaners, Batch Ops, Analytics, Time Tracking, Mileage, Zoom, Calendar, Integrations, Settings
+- **Emulation**: EmulationProvider context (client/src/hooks/use-emulation.tsx), EmulationBanner (client/src/components/emulation-banner.tsx)
+
+### Key Files
+- `shared/schema.ts` - Database schema with 24 tables, Zod validation, type exports, constants (TICKET_STATUSES, USER_ROLES, ROOM_PURPOSES, USER_PERMISSIONS)
+- `server/routes.ts` - 75+ REST API endpoints with Zod validation
+- `server/storage.ts` - Database access layer (IStorage interface with 50+ methods)
+- `server/seed.ts` - Realistic PRJUSD seed data
+- `client/src/App.tsx` - App shell with sidebar + router, auth gating
+- `client/src/components/app-sidebar.tsx` - Navigation sidebar (Main, Student Management, Tracking, Communication, System sections)
+- `client/src/pages/rooms.tsx` - Room/Space management with multi-purpose tagging
+- `client/src/pages/students.tsx` - Student directory with device/insurance/AUP status
+- `client/src/pages/fines.tsx` - Fine management with payments and adjustments
+- `client/src/pages/insurance.tsx` - Insurance policy purchase and management
+- `client/src/pages/aup.tsx` - AUP template management and digital signatures
+- `client/src/pages/loaners.tsx` - Classroom loaner check-out/check-in
+- `client/src/pages/tickets.tsx` - Tickets with 11 status workflow
+- `client/src/pages/analytics.tsx` - Analytics with Team/Individual/School filter modes
+- `client/src/pages/landing.tsx` - Landing page for unauthenticated users
+- `client/src/hooks/use-auth.ts` - Auth hook for user state management
+- `server/replit_integrations/auth/` - Replit Auth OIDC integration
+
+### Ticket Statuses (text column, not enum)
+draft, submitted, awaiting_approval, canceled, in_repair_vendor, pending_sdpc, waiting_on_vendor, future_e_rate, on_hold, resolved, waiting_on_outside_support
+
+### Database Enums (still active)
+- ticket_priority: low, medium, high, critical
+- ticket_category: hardware, software, network, account, printing, other
+- device_source: manual, google_admin, intune
+- vehicle_type: district, personal
+
+### Asset Statuses (text column, 12 values)
+broken, in_service, in_storage, lost, missing, out_for_repairs, out_to_trafera, ready_for_pickup, retired, sold, stolen, to_be_retired
+
+### Asset Types (text column, 11 values)
+custodial_equipment, devices, facility_equipment, furniture, licenses, networking, online_systems, other, phones, software, vehicles
+
+### Funding Sources (text column, 55 BB-prefixed values)
+bb_ases, bb_bfts, bb_camep, bb_cares, bb_child_nutrition_food_services, bb_covid_19, bb_ctac_ga, bb_cte, bb_cte_ed_services, bb_cteg_grant, bb_culinary, bb_curriculum, bb_department_funds, bb_districts_funds, bb_donation, bb_ecs, bb_ed_services, bb_ed_tech, bb_eia, bb_elop, bb_esol_ga, bb_fiscal, bb_gate, bb_grant, bb_health_nursing_services, bb_insurance, bb_isc, bb_ky_pta, bb_learning_loss, bb_lottery, bb_measure_m, bb_other, bb_perkins, bb_plan, bb_prjyc, bb_pto, bb_rop, bb_ropc, bb_pta, bb_safety_committee, bb_sbac, bb_school_fund, bb_site_funds, bb_site_funds_fb, bb_spcd, bb_splost, bb_ssf, bb_state_lottery, bb_student_services, bb_title_i_grant, bb_title_ii_grant, bb_title_iii_grant, bb_title_iv_grant, bb_title_v_grant
+
+### User Roles
+admin, technician, principal, director, librarian, secretary, teacher, student, parent, viewer
+
+### Room Purposes (25 types)
+classroom, storage, field, gymnasium, after_school, multipurpose, library, custodial_closet, mdf, idf, electrical_room, office, nurse, computer_lab, science_lab, art_room, music_room, cafeteria, auditorium, conference_room, teachers_lounge, front_office, counseling, special_education, other
+
+### API Endpoints
+- `/api/users`, `/api/sites`, `/api/tickets`, `/api/assets`, `/api/time-entries`, `/api/mileage-entries`, `/api/sync-configs`
+- `/api/rooms` (GET/POST/PATCH/DELETE), `/api/rooms/:id` (GET)
+- `/api/students` (GET/POST), `/api/students/:id` (GET/PATCH)
+- `/api/tickets/:ticketId/parts` (GET/POST), `/api/parts-labor/:id` (DELETE)
+- `/api/ticket-approvals` (GET/POST), `/api/ticket-approvals/:id` (PATCH)
+- `/api/fines` (GET/POST), `/api/fines/:id` (GET/PATCH), `/api/fines/:fineId/payments` (GET/POST)
+- `/api/fine-adjustments` (GET/POST), `/api/fine-adjustments/:id` (PATCH)
+- `/api/insurance` (GET/POST), `/api/insurance/:id` (PATCH)
+- `/api/aup-templates` (GET/POST), `/api/aup-templates/:id` (GET/PATCH)
+- `/api/aup-signatures` (GET/POST), `/api/aup-signatures/:id` (PATCH)
+- `/api/classroom-loaners` (GET/POST), `/api/classroom-loaners/:id` (PATCH)
+- `/api/zoom/meetings` (GET/POST), `/api/zoom/chat` (GET/POST), `/api/zoom/phone` (GET/POST)
+- `/api/calendar/events` (GET/POST), `/api/calendar/rooms` (GET/POST/DELETE)
+- `/api/audit-logs` (GET/POST)
+- `/api/emulate` (POST), `/api/emulate/stop` (POST)
+- `/api/device-assignments` (GET), `/api/device-assignments/:id` (DELETE - admin only, soft-delete)
+- `/api/batch-sessions` (GET/POST), `/api/batch-sessions/:id` (GET/PATCH)
+- `/api/batch-sessions/:id/checkin-scan` (POST), `/api/batch-sessions/:id/checkout-scan` (POST), `/api/batch-sessions/:id/checkout-set-student` (POST)
+- `/api/auth/user` (GET), auth endpoints via Replit Auth integration

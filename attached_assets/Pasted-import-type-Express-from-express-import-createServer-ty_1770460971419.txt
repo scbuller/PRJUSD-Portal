@@ -1,0 +1,1912 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { isAuthenticated } from "./replit_integrations/auth";
+import { authStorage } from "./replit_integrations/auth";
+import {
+  insertRoleSchema,
+  insertUserSchema,
+  insertSiteSchema,
+  insertTicketSchema,
+  insertAssetSchema,
+  insertTimeEntrySchema,
+  insertMileageEntrySchema,
+  insertZoomMeetingSchema,
+  insertZoomChatMessageSchema,
+  insertZoomPhoneLogSchema,
+  insertCalendarEventSchema,
+  insertRoomReservationSchema,
+  insertRoomSchema,
+  insertStudentSchema,
+  insertPartsLaborSchema,
+  insertTicketApprovalSchema,
+  insertFineSchema,
+  insertFinePaymentSchema,
+  insertFineAdjustmentSchema,
+  insertInsurancePolicySchema,
+  insertAupTemplateSchema,
+  insertAupSignatureSchema,
+  insertClassroomLoanerSchema,
+  insertAuditLogSchema,
+  insertTicketFollowerSchema,
+  insertTicketTimelineSchema,
+  insertTicketEmailSchema,
+  insertSlaConfigSchema,
+  insertFundingRestrictionSchema,
+  insertAssetEventSchema,
+  insertAuditSessionSchema,
+  insertAuditScanSchema,
+  insertComplianceReviewSchema,
+  insertDeviceAssignmentSchema,
+  insertBatchSessionSchema,
+} from "@shared/schema";
+
+export async function registerRoutes(
+  httpServer: Server,
+  app: Express
+): Promise<Server> {
+
+  app.patch("/api/auth/user/role", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.params.userId || req.body.userId;
+      const { role, accessLevel, assignedSiteIds } = req.body;
+      const currentUser = await authStorage.getUser(req.user.claims.sub);
+      if (!currentUser || currentUser.role !== "admin") {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const { authUsers } = await import("@shared/models/auth");
+      const { db } = await import("./db");
+      const { eq } = await import("drizzle-orm");
+      const updates: any = {};
+      if (role) updates.role = role;
+      if (accessLevel) updates.accessLevel = accessLevel;
+      if (assignedSiteIds !== undefined) updates.assignedSiteIds = assignedSiteIds;
+      updates.updatedAt = new Date();
+      const [updated] = await db.update(authUsers).set(updates).where(eq(authUsers.id, userId)).returning();
+      res.json(updated);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/roles", async (_req, res) => {
+    const allRoles = await storage.getRoles();
+    res.json(allRoles);
+  });
+
+  app.get("/api/roles/:id", async (req, res) => {
+    const role = await storage.getRole(req.params.id);
+    if (!role) return res.status(404).json({ message: "Role not found" });
+    res.json(role);
+  });
+
+  app.post("/api/roles", async (req, res) => {
+    try {
+      const parsed = insertRoleSchema.parse(req.body);
+      const role = await storage.createRole(parsed);
+      res.status(201).json(role);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/roles/:id", async (req, res) => {
+    try {
+      const role = await storage.updateRole(req.params.id, req.body);
+      if (!role) return res.status(404).json({ message: "Role not found" });
+      res.json(role);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/roles/:id", async (req, res) => {
+    try {
+      const role = await storage.getRole(req.params.id);
+      if (!role) return res.status(404).json({ message: "Role not found" });
+      if (role.isSystem) return res.status(400).json({ message: "Cannot delete system roles" });
+      const deleted = await storage.deleteRole(req.params.id);
+      res.json({ success: deleted });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/users", async (_req, res) => {
+    const users = await storage.getUsers();
+    res.json(users);
+  });
+
+  app.post("/api/users", async (req, res) => {
+    try {
+      const parsed = insertUserSchema.parse(req.body);
+      const user = await storage.createUser(parsed);
+      res.status(201).json(user);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/users/:id", async (req, res) => {
+    const user = await storage.getUser(req.params.id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json(user);
+  });
+
+  app.get("/api/users/:id/supervisors", async (req, res) => {
+    const supervisors = await storage.getUserSupervisors(req.params.id);
+    res.json(supervisors);
+  });
+
+  app.put("/api/users/:id/supervisors", async (req, res) => {
+    try {
+      const { supervisorIds } = req.body;
+      if (!Array.isArray(supervisorIds)) return res.status(400).json({ message: "supervisorIds must be an array" });
+      await storage.setUserSupervisors(req.params.id, supervisorIds);
+      const updated = await storage.getUserSupervisors(req.params.id);
+      res.json(updated);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/users/:id/direct-reports", async (req, res) => {
+    const reports = await storage.getDirectReports(req.params.id);
+    res.json(reports);
+  });
+
+  app.get("/api/users/:id/sites", async (req, res) => {
+    const siteAssignments = await storage.getUserSiteAssignments(req.params.id);
+    res.json(siteAssignments);
+  });
+
+  app.put("/api/users/:id/sites", async (req, res) => {
+    try {
+      const { siteIds } = req.body;
+      if (!Array.isArray(siteIds)) return res.status(400).json({ message: "siteIds must be an array" });
+      await storage.setUserSites(req.params.id, siteIds);
+      const updated = await storage.getUserSiteAssignments(req.params.id);
+      res.json(updated);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/users/:id/teachers", async (req, res) => {
+    const teachers = await storage.getStudentTeachers(req.params.id);
+    res.json(teachers);
+  });
+
+  app.put("/api/users/:id/teachers", async (req, res) => {
+    try {
+      const { teacherUserIds } = req.body;
+      if (!Array.isArray(teacherUserIds)) return res.status(400).json({ message: "teacherUserIds must be an array" });
+      await storage.setStudentTeachers(req.params.id, teacherUserIds);
+      const updated = await storage.getStudentTeachers(req.params.id);
+      res.json(updated);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/users/:id/students", async (req, res) => {
+    const students = await storage.getTeacherStudents(req.params.id);
+    res.json(students);
+  });
+
+  app.get("/api/sites", async (_req, res) => {
+    const sites = await storage.getSites();
+    res.json(sites);
+  });
+
+  app.post("/api/sites", async (req, res) => {
+    try {
+      const parsed = insertSiteSchema.parse(req.body);
+      const site = await storage.createSite(parsed);
+      res.status(201).json(site);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/sites/:id", async (req, res) => {
+    try {
+      const site = await storage.updateSite(req.params.id, req.body);
+      if (!site) return res.status(404).json({ message: "Site not found" });
+      res.json(site);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/users/:id", async (req, res) => {
+    try {
+      const user = await storage.updateUser(req.params.id, req.body);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      res.json(user);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/tickets", async (_req, res) => {
+    const tickets = await storage.getTickets();
+    res.json(tickets);
+  });
+
+  app.get("/api/tickets/:id", async (req, res) => {
+    const ticket = await storage.getTicket(req.params.id);
+    if (!ticket) return res.status(404).json({ message: "Ticket not found" });
+    res.json(ticket);
+  });
+
+  app.post("/api/tickets", async (req: any, res) => {
+    try {
+      const parsed = insertTicketSchema.parse(req.body);
+
+      if (parsed.onBehalfOfUserId) {
+        const ON_BEHALF_ROLES = ["admin", "technician", "secretary", "librarian", "principal", "director"];
+        let allowed = false;
+        if (req.user?.claims?.sub) {
+          const authUser = await authStorage.getUser(req.user.claims.sub);
+          if (authUser) {
+            const appUser = await storage.getUserByEmail(authUser.email || "");
+            if (appUser && ON_BEHALF_ROLES.includes(appUser.role)) {
+              allowed = true;
+            }
+          }
+        }
+        if (!allowed) {
+          return res.status(403).json({ message: "You do not have permission to submit tickets on behalf of others." });
+        }
+
+        const onBehalfUser = await storage.getUser(parsed.onBehalfOfUserId);
+        if (!onBehalfUser) {
+          return res.status(400).json({ message: "On-behalf-of user not found" });
+        }
+        if (!parsed.requestorName) {
+          parsed.requestorName = onBehalfUser.displayName;
+        }
+        if (!parsed.requestorEmail) {
+          parsed.requestorEmail = onBehalfUser.email || undefined;
+        }
+      }
+
+      const ticket = await storage.createTicket(parsed);
+      res.status(201).json(ticket);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/tickets/:id", async (req, res) => {
+    try {
+      const ticket = await storage.updateTicket(req.params.id, req.body);
+      if (!ticket) return res.status(404).json({ message: "Ticket not found" });
+      res.json(ticket);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/assets", async (_req, res) => {
+    const assets = await storage.getAssets();
+    res.json(assets);
+  });
+
+  app.get("/api/assets/by-tag/:tag", async (req, res) => {
+    const asset = await storage.getAssetByTag(req.params.tag);
+    if (!asset) return res.status(404).json({ message: "Asset not found" });
+    res.json(asset);
+  });
+
+  app.get("/api/assets/check-tag/:tag", async (req, res) => {
+    try {
+      const tag = req.params.tag.trim();
+      if (!tag) return res.json({ available: true });
+      const currentAsset = await storage.getAssetByTag(tag);
+      if (currentAsset) {
+        return res.json({
+          available: false,
+          conflict: "current",
+          existingAsset: {
+            id: currentAsset.id,
+            assetTag: currentAsset.assetTag,
+            name: currentAsset.name,
+            serialNumber: currentAsset.serialNumber,
+            status: currentAsset.status,
+          },
+        });
+      }
+      const historicalAsset = await storage.getAssetByPastTag(tag);
+      if (historicalAsset) {
+        return res.json({
+          available: false,
+          conflict: "historical",
+          existingAsset: {
+            id: historicalAsset.id,
+            assetTag: historicalAsset.assetTag,
+            name: historicalAsset.name,
+            serialNumber: historicalAsset.serialNumber,
+            status: historicalAsset.status,
+          },
+        });
+      }
+      res.json({ available: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/assets/search-by-tag/:tag", async (req, res) => {
+    try {
+      const tag = req.params.tag.trim();
+      let asset = await storage.getAssetByTag(tag);
+      if (!asset) asset = await storage.getAssetByPastTag(tag);
+      if (!asset) return res.status(404).json({ message: `No asset found with tag: ${tag}` });
+      res.json(asset);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/assets/:id", async (req, res) => {
+    const asset = await storage.getAsset(req.params.id);
+    if (!asset) return res.status(404).json({ message: "Asset not found" });
+    res.json(asset);
+  });
+
+  app.post("/api/assets", async (req, res) => {
+    try {
+      const parsed = insertAssetSchema.parse(req.body);
+      const tag = parsed.assetTag?.trim();
+      if (tag) {
+        const existingCurrent = await storage.getAssetByTag(tag);
+        if (existingCurrent) {
+          const user = (req as any).user;
+          await storage.createDuplicateAssetTagLog({
+            attemptedTag: tag,
+            existingAssetId: existingCurrent.id,
+            existingAssetName: existingCurrent.name,
+            matchType: "current",
+            source: req.body._source || "manual",
+            attemptedByUserId: user?.id || null,
+            attemptedByName: user?.name || user?.email || null,
+          });
+          return res.status(409).json({
+            message: `Asset tag "${tag}" is already in use.`,
+            conflict: "current",
+            existingAsset: {
+              id: existingCurrent.id,
+              assetTag: existingCurrent.assetTag,
+              name: existingCurrent.name,
+              serialNumber: existingCurrent.serialNumber,
+              status: existingCurrent.status,
+              siteId: existingCurrent.siteId,
+            },
+          });
+        }
+        const existingHistorical = await storage.getAssetByPastTag(tag);
+        if (existingHistorical) {
+          const user = (req as any).user;
+          await storage.createDuplicateAssetTagLog({
+            attemptedTag: tag,
+            existingAssetId: existingHistorical.id,
+            existingAssetName: existingHistorical.name,
+            matchType: "historical",
+            source: req.body._source || "manual",
+            attemptedByUserId: user?.id || null,
+            attemptedByName: user?.name || user?.email || null,
+          });
+          return res.status(409).json({
+            message: `Asset tag "${tag}" was previously used by another asset.`,
+            conflict: "historical",
+            existingAsset: {
+              id: existingHistorical.id,
+              assetTag: existingHistorical.assetTag,
+              name: existingHistorical.name,
+              serialNumber: existingHistorical.serialNumber,
+              status: existingHistorical.status,
+              siteId: existingHistorical.siteId,
+            },
+          });
+        }
+      }
+      const asset = await storage.createAsset(parsed);
+      res.status(201).json(asset);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/assets/:id", async (req, res) => {
+    try {
+      const asset = await storage.updateAsset(req.params.id, req.body);
+      if (!asset) return res.status(404).json({ message: "Asset not found" });
+      res.json(asset);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/time-entries", async (_req, res) => {
+    const entries = await storage.getTimeEntries();
+    res.json(entries);
+  });
+
+  app.post("/api/time-entries", async (req, res) => {
+    try {
+      const parsed = insertTimeEntrySchema.parse(req.body);
+      const entry = await storage.createTimeEntry(parsed);
+      res.status(201).json(entry);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/time-entries/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteTimeEntry(req.params.id);
+      if (!deleted) return res.status(404).json({ message: "Time entry not found" });
+      res.json({ message: "Deleted" });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/mileage-entries", async (_req, res) => {
+    const entries = await storage.getMileageEntries();
+    res.json(entries);
+  });
+
+  app.post("/api/mileage-entries", async (req, res) => {
+    try {
+      const parsed = insertMileageEntrySchema.parse(req.body);
+      const entry = await storage.createMileageEntry(parsed);
+      res.status(201).json(entry);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/mileage-entries/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteMileageEntry(req.params.id);
+      if (!deleted) return res.status(404).json({ message: "Mileage entry not found" });
+      res.json({ message: "Deleted" });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/sync-configs", async (_req, res) => {
+    const configs = await storage.getSyncConfigs();
+    res.json(configs);
+  });
+
+  app.patch("/api/sync-configs/:id", async (req, res) => {
+    try {
+      const config = await storage.updateSyncConfig(req.params.id, req.body);
+      if (!config) return res.status(404).json({ message: "Config not found" });
+      res.json(config);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/sync/:provider", async (req, res) => {
+    const { provider } = req.params;
+    const config = await storage.getSyncConfigByProvider(provider);
+    if (!config) return res.status(404).json({ message: "Provider not configured" });
+    if (!config.enabled) return res.status(400).json({ message: "Provider is disabled" });
+
+    await storage.updateSyncConfig(config.id, { lastSyncAt: new Date() });
+    res.json({ message: `Sync initiated for ${provider}`, lastSyncAt: new Date() });
+  });
+
+  app.get("/api/zoom/meetings", async (_req, res) => {
+    const meetings = await storage.getZoomMeetings();
+    res.json(meetings);
+  });
+
+  app.post("/api/zoom/meetings", async (req, res) => {
+    try {
+      const parsed = insertZoomMeetingSchema.parse(req.body);
+      const meeting = await storage.createZoomMeeting(parsed);
+      res.status(201).json(meeting);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/zoom/chat", async (req, res) => {
+    const channelName = req.query.channelName as string | undefined;
+    const messages = await storage.getZoomChatMessages(channelName);
+    res.json(messages);
+  });
+
+  app.post("/api/zoom/chat", async (req, res) => {
+    try {
+      const parsed = insertZoomChatMessageSchema.parse(req.body);
+      const message = await storage.createZoomChatMessage(parsed);
+      res.status(201).json(message);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/zoom/phone", async (_req, res) => {
+    const logs = await storage.getZoomPhoneLogs();
+    res.json(logs);
+  });
+
+  app.post("/api/zoom/phone", async (req, res) => {
+    try {
+      const parsed = insertZoomPhoneLogSchema.parse(req.body);
+      const log = await storage.createZoomPhoneLog(parsed);
+      res.status(201).json(log);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/calendar/events", async (req, res) => {
+    const calendarType = req.query.type as string | undefined;
+    const siteId = req.query.siteId as string | undefined;
+    const events = await storage.getCalendarEvents(calendarType, siteId);
+    res.json(events);
+  });
+
+  app.post("/api/calendar/events", async (req, res) => {
+    try {
+      const parsed = insertCalendarEventSchema.parse(req.body);
+      const event = await storage.createCalendarEvent(parsed);
+      res.status(201).json(event);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/calendar/rooms", async (req, res) => {
+    const siteId = req.query.siteId as string | undefined;
+    const reservations = await storage.getRoomReservations(siteId);
+    res.json(reservations);
+  });
+
+  app.post("/api/calendar/rooms", async (req, res) => {
+    try {
+      const parsed = insertRoomReservationSchema.parse(req.body);
+      const reservation = await storage.createRoomReservation(parsed);
+      res.status(201).json(reservation);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/calendar/rooms/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteRoomReservation(req.params.id);
+      if (!deleted) return res.status(404).json({ message: "Room reservation not found" });
+      res.json({ message: "Deleted" });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/rooms", async (req, res) => {
+    const siteId = req.query.siteId as string | undefined;
+    const rooms = await storage.getRooms(siteId);
+    res.json(rooms);
+  });
+
+  app.get("/api/rooms/:id", async (req, res) => {
+    const room = await storage.getRoom(req.params.id);
+    if (!room) return res.status(404).json({ message: "Room not found" });
+    res.json(room);
+  });
+
+  app.post("/api/rooms", async (req, res) => {
+    try {
+      const parsed = insertRoomSchema.parse(req.body);
+      const room = await storage.createRoom(parsed);
+      res.status(201).json(room);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/rooms/:id", async (req, res) => {
+    try {
+      const room = await storage.updateRoom(req.params.id, req.body);
+      if (!room) return res.status(404).json({ message: "Room not found" });
+      res.json(room);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/rooms/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteRoom(req.params.id);
+      if (!deleted) return res.status(404).json({ message: "Room not found" });
+      res.json({ message: "Deleted" });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/students", async (req, res) => {
+    const siteId = req.query.siteId as string | undefined;
+    const students = await storage.getStudents(siteId);
+    res.json(students);
+  });
+
+  app.get("/api/students/:id", async (req, res) => {
+    const student = await storage.getStudent(req.params.id);
+    if (!student) return res.status(404).json({ message: "Student not found" });
+    res.json(student);
+  });
+
+  app.post("/api/students", async (req, res) => {
+    try {
+      const parsed = insertStudentSchema.parse(req.body);
+      const student = await storage.createStudent(parsed);
+      res.status(201).json(student);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/students/:id", async (req, res) => {
+    try {
+      const student = await storage.updateStudent(req.params.id, req.body);
+      if (!student) return res.status(404).json({ message: "Student not found" });
+      res.json(student);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/tickets/:ticketId/parts", async (req, res) => {
+    const parts = await storage.getPartsLaborByTicket(req.params.ticketId);
+    res.json(parts);
+  });
+
+  app.post("/api/tickets/:ticketId/parts", async (req, res) => {
+    try {
+      const parsed = insertPartsLaborSchema.parse({
+        ...req.body,
+        ticketId: req.params.ticketId,
+      });
+      const totalCost = (parsed.quantity ?? 1) * (parsed.unitCost ?? 0);
+      const item = await storage.createPartsLabor({ ...parsed, totalCost });
+      res.status(201).json(item);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/parts-labor/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deletePartsLabor(req.params.id);
+      if (!deleted) return res.status(404).json({ message: "Parts/labor item not found" });
+      res.json({ message: "Deleted" });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/ticket-approvals", async (req, res) => {
+    const ticketId = req.query.ticketId as string | undefined;
+    const approvals = await storage.getTicketApprovals(ticketId);
+    res.json(approvals);
+  });
+
+  app.post("/api/ticket-approvals", async (req, res) => {
+    try {
+      const parsed = insertTicketApprovalSchema.parse(req.body);
+      const approval = await storage.createTicketApproval(parsed);
+      res.status(201).json(approval);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/ticket-approvals/:id", async (req, res) => {
+    try {
+      const approval = await storage.updateTicketApproval(req.params.id, req.body);
+      if (!approval) return res.status(404).json({ message: "Ticket approval not found" });
+      res.json(approval);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/fines", async (req, res) => {
+    const studentId = req.query.studentId as string | undefined;
+    const siteId = req.query.siteId as string | undefined;
+    const fines = await storage.getFines(studentId, siteId);
+    res.json(fines);
+  });
+
+  app.get("/api/fines/:id", async (req, res) => {
+    const fine = await storage.getFine(req.params.id);
+    if (!fine) return res.status(404).json({ message: "Fine not found" });
+    res.json(fine);
+  });
+
+  app.post("/api/fines", async (req, res) => {
+    try {
+      const parsed = insertFineSchema.parse(req.body);
+      const fine = await storage.createFine(parsed);
+      res.status(201).json(fine);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/fines/:id", async (req, res) => {
+    try {
+      const fine = await storage.updateFine(req.params.id, req.body);
+      if (!fine) return res.status(404).json({ message: "Fine not found" });
+      res.json(fine);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/fines/:fineId/payments", async (req, res) => {
+    const payments = await storage.getFinePayments(req.params.fineId);
+    res.json(payments);
+  });
+
+  app.post("/api/fines/:fineId/payments", async (req, res) => {
+    try {
+      const parsed = insertFinePaymentSchema.parse({
+        ...req.body,
+        fineId: req.params.fineId,
+      });
+      const payment = await storage.createFinePayment(parsed);
+      res.status(201).json(payment);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/fine-adjustments", async (req, res) => {
+    const fineId = req.query.fineId as string | undefined;
+    const status = req.query.status as string | undefined;
+    const adjustments = await storage.getFineAdjustments(fineId, status);
+    res.json(adjustments);
+  });
+
+  app.post("/api/fine-adjustments", async (req, res) => {
+    try {
+      const parsed = insertFineAdjustmentSchema.parse(req.body);
+      const adjustment = await storage.createFineAdjustment(parsed);
+      res.status(201).json(adjustment);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/fine-adjustments/:id", async (req, res) => {
+    try {
+      const adjustment = await storage.updateFineAdjustment(req.params.id, req.body);
+      if (!adjustment) return res.status(404).json({ message: "Fine adjustment not found" });
+      res.json(adjustment);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/insurance", async (req, res) => {
+    const studentId = req.query.studentId as string | undefined;
+    const policies = await storage.getInsurancePolicies(studentId);
+    res.json(policies);
+  });
+
+  app.post("/api/insurance", async (req, res) => {
+    try {
+      const parsed = insertInsurancePolicySchema.parse(req.body);
+      const policy = await storage.createInsurancePolicy(parsed);
+      res.status(201).json(policy);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/insurance/:id", async (req, res) => {
+    try {
+      const policy = await storage.updateInsurancePolicy(req.params.id, req.body);
+      if (!policy) return res.status(404).json({ message: "Insurance policy not found" });
+      res.json(policy);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/aup-templates", async (req, res) => {
+    const activeOnly = req.query.activeOnly === "true";
+    const templates = await storage.getAupTemplates(activeOnly || undefined);
+    res.json(templates);
+  });
+
+  app.get("/api/aup-templates/:id", async (req, res) => {
+    const template = await storage.getAupTemplate(req.params.id);
+    if (!template) return res.status(404).json({ message: "AUP template not found" });
+    res.json(template);
+  });
+
+  app.post("/api/aup-templates", async (req, res) => {
+    try {
+      const parsed = insertAupTemplateSchema.parse(req.body);
+      const template = await storage.createAupTemplate(parsed);
+      res.status(201).json(template);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/aup-templates/:id", async (req, res) => {
+    try {
+      const template = await storage.updateAupTemplate(req.params.id, req.body);
+      if (!template) return res.status(404).json({ message: "AUP template not found" });
+      res.json(template);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/aup-signatures", async (req, res) => {
+    const studentId = req.query.studentId as string | undefined;
+    const schoolYear = req.query.schoolYear as string | undefined;
+    const signatures = await storage.getAupSignatures(studentId, schoolYear);
+    res.json(signatures);
+  });
+
+  app.post("/api/aup-signatures", async (req, res) => {
+    try {
+      const parsed = insertAupSignatureSchema.parse(req.body);
+      const signature = await storage.createAupSignature(parsed);
+      res.status(201).json(signature);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/aup-signatures/:id", async (req, res) => {
+    try {
+      const signature = await storage.updateAupSignature(req.params.id, req.body);
+      if (!signature) return res.status(404).json({ message: "AUP signature not found" });
+      res.json(signature);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/classroom-loaners", async (req, res) => {
+    const teacherId = req.query.teacherId as string | undefined;
+    const siteId = req.query.siteId as string | undefined;
+    const status = req.query.status as string | undefined;
+    const loaners = await storage.getClassroomLoaners(teacherId, siteId, status);
+    res.json(loaners);
+  });
+
+  app.post("/api/classroom-loaners", async (req, res) => {
+    try {
+      const parsed = insertClassroomLoanerSchema.parse(req.body);
+      const loaner = await storage.createClassroomLoaner(parsed);
+      res.status(201).json(loaner);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/classroom-loaners/:id", async (req, res) => {
+    try {
+      const loaner = await storage.updateClassroomLoaner(req.params.id, req.body);
+      if (!loaner) return res.status(404).json({ message: "Classroom loaner not found" });
+      res.json(loaner);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/emulate", isAuthenticated, async (req: any, res) => {
+    try {
+      const authUser = await authStorage.getUser(req.user.claims.sub);
+      if (!authUser) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const callerRole = authUser.role;
+      const allowedRoles = ["admin", "secretary", "librarian", "director", "technician"];
+      if (!allowedRoles.includes(callerRole)) {
+        return res.status(403).json({ error: "You do not have permission to emulate users" });
+      }
+
+      const { targetUserId, reason } = req.body;
+      if (!targetUserId || !reason) {
+        return res.status(400).json({ error: "targetUserId and reason are required" });
+      }
+
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ error: "Target user not found" });
+      }
+
+      const emulatableByNonAdmin = ["parent", "student", "viewer", "teacher"];
+      if (callerRole !== "admin" && !emulatableByNonAdmin.includes(targetUser.role || "")) {
+        return res.status(403).json({ error: "You can only emulate parent, student, teacher, or viewer accounts" });
+      }
+
+      if (targetUser.role === "admin" && callerRole !== "admin") {
+        return res.status(403).json({ error: "Only admins can emulate admin accounts" });
+      }
+
+      const performerName = `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() || authUser.email || "Unknown";
+
+      await storage.createAuditLog({
+        actionType: "emulation_start",
+        entityType: "user",
+        entityId: targetUserId,
+        performedById: authUser.id,
+        performedByName: performerName,
+        emulatingUserId: targetUserId,
+        emulatingUserName: targetUser.displayName || targetUser.username,
+        reason: reason,
+        changes: null,
+        ipAddress: req.ip || null,
+      });
+
+      res.json({ success: true, emulatingUser: targetUser });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/emulate/stop", isAuthenticated, async (req: any, res) => {
+    try {
+      const authUser = await authStorage.getUser(req.user.claims.sub);
+      if (!authUser) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const allowedRoles = ["admin", "secretary", "librarian", "director", "technician"];
+      if (!allowedRoles.includes(authUser.role)) {
+        return res.status(403).json({ error: "You do not have permission to stop emulation" });
+      }
+
+      const { emulatingUserId } = req.body;
+
+      let emulatingUserName: string | null = null;
+      if (emulatingUserId) {
+        const targetUser = await storage.getUser(emulatingUserId);
+        emulatingUserName = targetUser ? (targetUser.displayName || targetUser.username) : null;
+      }
+
+      const performerName = `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() || authUser.email || "Unknown";
+
+      await storage.createAuditLog({
+        actionType: "emulation_stop",
+        entityType: "user",
+        entityId: emulatingUserId || "",
+        performedById: authUser.id,
+        performedByName: performerName,
+        emulatingUserId: emulatingUserId || null,
+        emulatingUserName: emulatingUserName,
+        reason: "Emulation session ended",
+        changes: null,
+        ipAddress: req.ip || null,
+      });
+
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get("/api/audit-logs", async (req, res) => {
+    const logs = await storage.getAuditLogs();
+    res.json(logs);
+  });
+
+  app.post("/api/audit-logs", async (req, res) => {
+    const parsed = insertAuditLogSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error });
+    const log = await storage.createAuditLog(parsed.data);
+    res.status(201).json(log);
+  });
+
+  app.get("/api/tickets/:ticketId/followers", async (req, res) => {
+    const followers = await storage.getTicketFollowers(req.params.ticketId);
+    res.json(followers);
+  });
+
+  app.post("/api/tickets/:ticketId/followers", async (req, res) => {
+    try {
+      const parsed = insertTicketFollowerSchema.parse({
+        ...req.body,
+        ticketId: req.params.ticketId,
+      });
+      const follower = await storage.createTicketFollower(parsed);
+      res.status(201).json(follower);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/ticket-followers/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteTicketFollower(req.params.id);
+      if (!deleted) return res.status(404).json({ message: "Ticket follower not found" });
+      res.json({ message: "Deleted" });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/ticket-timeline/search", async (req, res) => {
+    const searchText = req.query.q as string;
+    if (!searchText || searchText.trim().length === 0) {
+      return res.json([]);
+    }
+    const ticketIds = await storage.searchTicketTimelineComments(searchText.trim());
+    res.json(ticketIds);
+  });
+
+  app.get("/api/tickets/:ticketId/timeline", async (req, res) => {
+    const timeline = await storage.getTicketTimeline(req.params.ticketId);
+    res.json(timeline);
+  });
+
+  app.post("/api/tickets/:ticketId/timeline", async (req, res) => {
+    try {
+      const parsed = insertTicketTimelineSchema.parse({
+        ...req.body,
+        ticketId: req.params.ticketId,
+      });
+      const entry = await storage.createTicketTimelineEntry(parsed);
+      res.status(201).json(entry);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/tickets/:ticketId/emails", async (req, res) => {
+    const emails = await storage.getTicketEmails(req.params.ticketId);
+    res.json(emails);
+  });
+
+  app.post("/api/tickets/:ticketId/emails", async (req, res) => {
+    try {
+      const parsed = insertTicketEmailSchema.parse({
+        ...req.body,
+        ticketId: req.params.ticketId,
+      });
+      const email = await storage.createTicketEmail(parsed);
+      res.status(201).json(email);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/sla-configs", async (_req, res) => {
+    const configs = await storage.getSlaConfigs();
+    res.json(configs);
+  });
+
+  app.post("/api/sla-configs", async (req, res) => {
+    try {
+      const parsed = insertSlaConfigSchema.parse(req.body);
+      const config = await storage.createSlaConfig(parsed);
+      res.status(201).json(config);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/sla-configs/:id", async (req, res) => {
+    try {
+      const config = await storage.updateSlaConfig(req.params.id, req.body);
+      if (!config) return res.status(404).json({ message: "SLA config not found" });
+      res.json(config);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/sla-configs/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteSlaConfig(req.params.id);
+      if (!deleted) return res.status(404).json({ message: "SLA config not found" });
+      res.json({ message: "Deleted" });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/funding-restrictions", async (req, res) => {
+    const assetId = req.query.assetId as string | undefined;
+    const restrictions = await storage.getFundingRestrictions(assetId);
+    res.json(restrictions);
+  });
+
+  app.post("/api/funding-restrictions", async (req, res) => {
+    try {
+      const parsed = insertFundingRestrictionSchema.parse(req.body);
+      const restriction = await storage.createFundingRestriction(parsed);
+      res.status(201).json(restriction);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/funding-restrictions/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteFundingRestriction(req.params.id);
+      if (!deleted) return res.status(404).json({ message: "Funding restriction not found" });
+      res.json({ message: "Deleted" });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/assets/:assetId/events", async (req, res) => {
+    const events = await storage.getAssetEvents(req.params.assetId);
+    res.json(events);
+  });
+
+  app.post("/api/asset-events", async (req, res) => {
+    try {
+      const parsed = insertAssetEventSchema.parse(req.body);
+      const event = await storage.createAssetEvent(parsed);
+      res.status(201).json(event);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/audit-sessions", async (req, res) => {
+    const siteId = req.query.siteId as string | undefined;
+    const status = req.query.status as string | undefined;
+    const sessions = await storage.getAuditSessions(siteId, status);
+    res.json(sessions);
+  });
+
+  app.get("/api/audit-sessions/:id", async (req, res) => {
+    const session = await storage.getAuditSession(req.params.id);
+    if (!session) return res.status(404).json({ message: "Audit session not found" });
+    res.json(session);
+  });
+
+  app.post("/api/audit-sessions", async (req, res) => {
+    try {
+      let startedByUserId: string | null = null;
+      try {
+        const authUserId = (req as any).user?.claims?.sub;
+        if (authUserId) {
+          const allUsers = await storage.getUsers();
+          const matchedUser = allUsers.find((u) => u.authUserId === authUserId || u.email === (req as any).user?.claims?.email);
+          if (matchedUser) startedByUserId = matchedUser.id;
+        }
+      } catch {}
+      const parsed = insertAuditSessionSchema.parse({
+        ...req.body,
+        startedByUserId,
+      });
+      const session = await storage.createAuditSession(parsed);
+      res.status(201).json(session);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/audit-sessions/:id", async (req, res) => {
+    try {
+      const data = { ...req.body };
+      if (data.endedAt && typeof data.endedAt === "string") {
+        data.endedAt = new Date(data.endedAt);
+      }
+      const session = await storage.updateAuditSession(req.params.id, data);
+      if (!session) return res.status(404).json({ message: "Audit session not found" });
+      res.json(session);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/audit-sessions/:sessionId/scans", async (req, res) => {
+    const scans = await storage.getAuditScans(req.params.sessionId);
+    res.json(scans);
+  });
+
+  app.post("/api/audit-sessions/:sessionId/scans", async (req, res) => {
+    try {
+      const parsed = insertAuditScanSchema.parse({
+        ...req.body,
+        auditSessionId: req.params.sessionId,
+      });
+      const scan = await storage.createAuditScan(parsed);
+      res.status(201).json(scan);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/compliance-reviews", async (req, res) => {
+    const status = req.query.status as string | undefined;
+    const assetId = req.query.assetId as string | undefined;
+    const reviews = await storage.getComplianceReviews(status, assetId);
+    res.json(reviews);
+  });
+
+  app.get("/api/compliance-reviews/:id", async (req, res) => {
+    const review = await storage.getComplianceReview(req.params.id);
+    if (!review) return res.status(404).json({ message: "Compliance review not found" });
+    res.json(review);
+  });
+
+  app.post("/api/compliance-reviews", async (req, res) => {
+    try {
+      const parsed = insertComplianceReviewSchema.parse(req.body);
+      const review = await storage.createComplianceReview(parsed);
+      res.status(201).json(review);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/compliance-reviews/:id", async (req, res) => {
+    try {
+      const review = await storage.updateComplianceReview(req.params.id, req.body);
+      if (!review) return res.status(404).json({ message: "Compliance review not found" });
+      res.json(review);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/rooms/:roomId/assets", async (req, res) => {
+    const assets = await storage.getAssetsByRoom(req.params.roomId);
+    res.json(assets);
+  });
+
+  // Device Assignments
+  app.get("/api/device-assignments", async (req, res) => {
+    const { deviceId, studentId, userId, includeDeleted } = req.query;
+    const assignments = await storage.getDeviceAssignments(
+      deviceId as string | undefined,
+      studentId as string | undefined,
+      userId as string | undefined,
+      includeDeleted === "true"
+    );
+    res.json(assignments);
+  });
+
+  app.delete("/api/device-assignments/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const authUser = await authStorage.getUser(req.user.claims.sub);
+      if (!authUser) return res.status(401).json({ message: "Unauthorized" });
+      const appUser = await storage.getUserByEmail(authUser.email || "");
+      if (!appUser || appUser.role !== "admin") {
+        return res.status(403).json({ message: "Only administrators can delete assignment records." });
+      }
+      const { reason } = req.body || {};
+      if (!reason) return res.status(400).json({ message: "A reason is required when deleting assignment records." });
+      const result = await storage.softDeleteDeviceAssignment(req.params.id, appUser.id, reason);
+      if (!result) return res.status(404).json({ message: "Assignment not found" });
+      await storage.createAuditLog({
+        actionType: "delete_assignment",
+        entityType: "device_assignment",
+        entityId: req.params.id,
+        performedById: appUser.id,
+        reason: `Soft-deleted assignment record. Reason: ${reason}`,
+      });
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Batch Sessions
+  app.get("/api/batch-sessions", async (_req, res) => {
+    const sessions = await storage.getBatchSessions();
+    res.json(sessions);
+  });
+
+  app.get("/api/batch-sessions/:id", async (req, res) => {
+    const session = await storage.getBatchSession(req.params.id);
+    if (!session) return res.status(404).json({ message: "Batch session not found" });
+    res.json(session);
+  });
+
+  app.post("/api/batch-sessions", async (req, res) => {
+    try {
+      const parsed = insertBatchSessionSchema.parse(req.body);
+      const session = await storage.createBatchSession(parsed);
+      res.status(201).json(session);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/batch-sessions/:id", async (req, res) => {
+    try {
+      const updates = { ...req.body };
+      if (updates.endedAt && typeof updates.endedAt === "string") {
+        updates.endedAt = new Date(updates.endedAt);
+      }
+      const session = await storage.updateBatchSession(req.params.id, updates);
+      if (!session) return res.status(404).json({ message: "Batch session not found" });
+      res.json(session);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Batch Check-In Scan
+  app.post("/api/batch-sessions/:id/checkin-scan", async (req, res) => {
+    try {
+      const session = await storage.getBatchSession(req.params.id);
+      if (!session) return res.status(404).json({ message: "Session not found" });
+      if (session.sessionType !== "checkin") return res.status(400).json({ message: "Not a check-in session" });
+
+      const { assetOrSerial } = req.body;
+      if (!assetOrSerial?.trim()) return res.status(400).json({ message: "Asset tag or serial number required" });
+
+      const input = assetOrSerial.trim().replace(/^\*+|\*+$/g, "");
+      let device = await storage.getAssetByTag(input);
+      if (!device) device = await storage.getAssetBySerialNumber(input);
+      if (!device) device = await storage.getAssetByPastTag(input);
+      if (!device) return res.status(404).json({ message: `Device not found: ${input}` });
+
+      const actions: string[] = [];
+      const warnings: string[] = [];
+
+      if (device.assetTag !== input) {
+        warnings.push(`Scanned tag "${input}" is a previous tag. Current tag: ${device.assetTag}`);
+      }
+
+      let foundMissing = false;
+      let relatedTicketId: string | null = null;
+      let relatedTicketNumber: number | null = null;
+
+      if (["missing", "lost", "stolen"].includes(device.status)) {
+        foundMissing = true;
+        warnings.push(`Device was marked as "${device.status}" and has been found!`);
+
+        const tickets = await storage.getTickets();
+        const relatedTicket = tickets.find(t =>
+          t.assetId === device.id &&
+          !["resolved", "canceled"].includes(t.status)
+        );
+        if (relatedTicket) {
+          relatedTicketId = relatedTicket.id;
+          relatedTicketNumber = relatedTicket.ticketNumber;
+          warnings.push(`Open ticket #${relatedTicket.ticketNumber} found for this device`);
+        }
+      } else if (["retired"].includes(device.status)) {
+        warnings.push(`Device status is "${device.status}"`);
+      }
+
+      // Update device location
+      const assetUpdates: any = {};
+      if (session.baseLocationSiteId) {
+        assetUpdates.siteId = session.baseLocationSiteId;
+        actions.push("Location updated");
+      }
+
+      if (foundMissing) {
+        assetUpdates.status = "in_service";
+        assetUpdates.missingSince = null;
+        assetUpdates.missingNote = null;
+        actions.push("Status changed from missing/lost to in_service");
+      }
+
+      if (Object.keys(assetUpdates).length > 0) {
+        await storage.updateAsset(device.id, assetUpdates);
+      }
+
+      // Unassign if toggled
+      if (session.unassignOnCheckin) {
+        const activeAssignment = await storage.getActiveAssignment(device.id);
+        if (activeAssignment) {
+          await storage.closeDeviceAssignment(activeAssignment.id, session.actorUserId || "system");
+          actions.push(`Unassigned from ${activeAssignment.personName || "previous user"}`);
+        }
+        if (device.assignedUserId) {
+          await storage.updateAsset(device.id, { assignedUserId: null, assignedUserName: null });
+          actions.push("Asset assignee cleared");
+        }
+      }
+
+      // Log the event
+      await storage.createAssetEvent({
+        assetId: device.id,
+        eventType: "checkin",
+        newValue: `Checked in via batch session${session.unassignOnCheckin ? " (unassign enabled)" : ""}${foundMissing ? " (previously missing/lost)" : ""}`,
+        createdByUserId: session.actorUserId,
+      });
+
+      // Create timeline event for found missing device
+      if (foundMissing) {
+        await storage.createAssetTimelineEvent({
+          assetId: device.id,
+          eventType: "status_changed",
+          description: "Device found during batch check-in scan - status changed from missing/lost to in_service",
+          fieldName: "status",
+          oldValue: device.status,
+          newValue: "in_service",
+          actorUserId: session.actorUserId,
+          actorName: session.actorName,
+          relatedTicketId,
+        });
+      }
+
+      // Auto-resolve related ticket if found
+      if (relatedTicketId) {
+        await storage.updateTicket(relatedTicketId, {
+          status: "resolved",
+          resolvedAt: new Date(),
+        });
+        actions.push(`Ticket #${relatedTicketNumber} auto-resolved`);
+      }
+
+      await storage.updateBatchSession(session.id, {
+        totalScans: (session.totalScans || 0) + 1,
+        successfulScans: (session.successfulScans || 0) + 1,
+      });
+
+      const updatedDevice = foundMissing ? await storage.getAsset(device.id) : device;
+      res.json({ ok: true, device: updatedDevice || device, actions, warnings, foundMissing, relatedTicketId, relatedTicketNumber });
+    } catch (err: any) {
+      const session = await storage.getBatchSession(req.params.id);
+      if (session) {
+        await storage.updateBatchSession(session.id, {
+          totalScans: (session.totalScans || 0) + 1,
+          errorScans: (session.errorScans || 0) + 1,
+        });
+      }
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Batch Check-Out: Set student
+  app.post("/api/batch-sessions/:id/checkout-set-student", async (req, res) => {
+    try {
+      const session = await storage.getBatchSession(req.params.id);
+      if (!session) return res.status(404).json({ message: "Session not found" });
+      if (session.sessionType !== "checkout") return res.status(400).json({ message: "Not a check-out session" });
+
+      const { studentQuery } = req.body;
+      if (!studentQuery?.trim()) return res.status(400).json({ message: "Student ID, email, or name required" });
+
+      const input = studentQuery.trim();
+      let student = await storage.getStudentByIdNumber(input);
+      if (!student) {
+        const students = await storage.getStudents();
+        student = students.find(s =>
+          s.email === input ||
+          `${s.firstName} ${s.lastName}`.toLowerCase() === input.toLowerCase()
+        );
+      }
+      if (!student) return res.status(404).json({ message: `Student not found: ${input}` });
+
+      await storage.updateBatchSession(session.id, { currentStudentId: student.id });
+      res.json({ ok: true, student });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Batch Check-Out Scan
+  app.post("/api/batch-sessions/:id/checkout-scan", async (req, res) => {
+    try {
+      const session = await storage.getBatchSession(req.params.id);
+      if (!session) return res.status(404).json({ message: "Session not found" });
+      if (session.sessionType !== "checkout") return res.status(400).json({ message: "Not a check-out session" });
+      if (!session.currentStudentId) return res.status(400).json({ message: "No student selected. Select a student first." });
+
+      const student = await storage.getStudent(session.currentStudentId);
+      if (!student) return res.status(400).json({ message: "Selected student not found" });
+
+      const { assetOrSerial } = req.body;
+      if (!assetOrSerial?.trim()) return res.status(400).json({ message: "Asset tag or serial number required" });
+
+      const input = assetOrSerial.trim().replace(/^\*+|\*+$/g, "");
+      let device = await storage.getAssetByTag(input);
+      if (!device) device = await storage.getAssetBySerialNumber(input);
+      if (!device) device = await storage.getAssetByPastTag(input);
+      if (!device) return res.status(404).json({ message: `Device not found: ${input}` });
+
+      const actions: string[] = [];
+      const warnings: string[] = [];
+
+      if (device.assetTag !== input) {
+        warnings.push(`Scanned tag "${input}" is a previous tag. Current tag: ${device.assetTag}`);
+      }
+
+      if (device.status !== "in_service") {
+        warnings.push(`Device status is "${device.status}"`);
+      }
+
+      // Close any existing assignment
+      const activeAssignment = await storage.getActiveAssignment(device.id);
+      if (activeAssignment) {
+        await storage.closeDeviceAssignment(activeAssignment.id, session.actorUserId || "system");
+        if (activeAssignment.studentId !== student.id) {
+          warnings.push(`Force-reassigned from ${activeAssignment.personName || "another user"}`);
+          actions.push("Previous assignment closed");
+        }
+      }
+
+      // Create new assignment
+      const studentName = `${student.firstName} ${student.lastName}`;
+      await storage.createDeviceAssignment({
+        deviceId: device.id,
+        personType: "student",
+        studentId: student.id,
+        personName: studentName,
+        assignedByUserId: session.actorUserId,
+        batchSessionId: session.id,
+      });
+      actions.push(`Assigned to ${studentName}`);
+
+      // Update asset convenience pointer
+      await storage.updateAsset(device.id, {
+        assignedUserId: student.id,
+        assignedUserName: studentName,
+        siteId: student.siteId || device.siteId,
+      });
+
+      // Log event
+      await storage.createAssetEvent({
+        assetId: device.id,
+        eventType: "checkout",
+        newValue: `Checked out to ${studentName} (${student.studentIdNumber}) via batch session`,
+        createdByUserId: session.actorUserId,
+      });
+
+      await storage.updateBatchSession(session.id, {
+        totalScans: (session.totalScans || 0) + 1,
+        successfulScans: (session.successfulScans || 0) + 1,
+      });
+
+      res.json({ ok: true, device, student, actions, warnings });
+    } catch (err: any) {
+      const session = await storage.getBatchSession(req.params.id);
+      if (session) {
+        await storage.updateBatchSession(session.id, {
+          totalScans: (session.totalScans || 0) + 1,
+          errorScans: (session.errorScans || 0) + 1,
+        });
+      }
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Asset Custom Field Definitions
+  app.get("/api/asset-custom-fields", async (req, res) => {
+    try {
+      const assetType = req.query.assetType as string | undefined;
+      const defs = await storage.getAssetCustomFieldDefinitions(assetType);
+      res.json(defs);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/asset-custom-fields", async (req, res) => {
+    try {
+      const def = await storage.createAssetCustomFieldDefinition(req.body);
+      res.json(def);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/asset-custom-fields/:id", async (req, res) => {
+    try {
+      const def = await storage.updateAssetCustomFieldDefinition(req.params.id, req.body);
+      if (!def) return res.status(404).json({ message: "Field definition not found" });
+      res.json(def);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/asset-custom-fields/:id", async (req, res) => {
+    try {
+      await storage.deleteAssetCustomFieldDefinition(req.params.id);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Asset Custom Field Values
+  app.get("/api/assets/:assetId/custom-fields", async (req, res) => {
+    try {
+      const values = await storage.getAssetCustomFieldValues(req.params.assetId);
+      res.json(values);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/assets/:assetId/custom-fields", async (req, res) => {
+    try {
+      const value = await storage.upsertAssetCustomFieldValue({
+        ...req.body,
+        assetId: req.params.assetId,
+      });
+      res.json(value);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Asset Timeline Events
+  app.get("/api/assets/:assetId/timeline", async (req, res) => {
+    try {
+      const events = await storage.getAssetTimelineEvents(req.params.assetId);
+      res.json(events);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/assets/:assetId/timeline", async (req, res) => {
+    try {
+      const event = await storage.createAssetTimelineEvent({
+        ...req.body,
+        assetId: req.params.assetId,
+      });
+      res.json(event);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Asset Files
+  app.get("/api/assets/:assetId/files", async (req, res) => {
+    try {
+      const files = await storage.getAssetFiles(req.params.assetId);
+      res.json(files);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/assets/:assetId/files", async (req, res) => {
+    try {
+      const file = await storage.createAssetFile({
+        ...req.body,
+        assetId: req.params.assetId,
+      });
+      res.json(file);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/asset-files/:id", async (req, res) => {
+    try {
+      await storage.deleteAssetFile(req.params.id);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Asset Links
+  app.get("/api/assets/:assetId/links", async (req, res) => {
+    try {
+      const links = await storage.getAssetLinks(req.params.assetId);
+      res.json(links);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/asset-links", async (req, res) => {
+    try {
+      const link = await storage.createAssetLink(req.body);
+      // Create timeline events for both assets
+      const parentAsset = await storage.getAsset(req.body.parentAssetId);
+      const childAsset = await storage.getAsset(req.body.childAssetId);
+      if (parentAsset && childAsset) {
+        await storage.createAssetTimelineEvent({
+          assetId: req.body.parentAssetId,
+          eventType: "link_added",
+          description: `Linked child asset: ${childAsset.name} (${childAsset.assetTag})`,
+          actorUserId: req.body.createdByUserId,
+        });
+        await storage.createAssetTimelineEvent({
+          assetId: req.body.childAssetId,
+          eventType: "link_added",
+          description: `Linked to parent asset: ${parentAsset.name} (${parentAsset.assetTag})`,
+          actorUserId: req.body.createdByUserId,
+        });
+      }
+      res.json(link);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/asset-links/:id", async (req, res) => {
+    try {
+      await storage.deleteAssetLink(req.params.id);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Asset Schedules
+  app.get("/api/asset-schedules", async (req, res) => {
+    try {
+      const assetId = req.query.assetId as string | undefined;
+      const assetType = req.query.assetType as string | undefined;
+      const schedules = await storage.getAssetSchedules(assetId, assetType);
+      res.json(schedules);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/asset-schedules", async (req, res) => {
+    try {
+      const schedule = await storage.createAssetSchedule(req.body);
+      res.json(schedule);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/asset-schedules/:id", async (req, res) => {
+    try {
+      const updates = { ...req.body };
+      if (updates.lastRunAt && typeof updates.lastRunAt === "string") updates.lastRunAt = new Date(updates.lastRunAt);
+      if (updates.nextRunAt && typeof updates.nextRunAt === "string") updates.nextRunAt = new Date(updates.nextRunAt);
+      const schedule = await storage.updateAssetSchedule(req.params.id, updates);
+      if (!schedule) return res.status(404).json({ message: "Schedule not found" });
+      res.json(schedule);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/asset-schedules/:id", async (req, res) => {
+    try {
+      await storage.deleteAssetSchedule(req.params.id);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Child assets for linked assets
+  app.get("/api/assets/:assetId/children", async (req, res) => {
+    try {
+      const children = await storage.getChildAssets(req.params.assetId);
+      res.json(children);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Update asset with timeline tracking and linked asset location propagation
+  app.patch("/api/assets/:id/tracked", async (req, res) => {
+    try {
+      const existing = await storage.getAsset(req.params.id);
+      if (!existing) return res.status(404).json({ message: "Asset not found" });
+
+      const changes = req.body.changes || {};
+      const actorUserId = req.body.actorUserId;
+      const actorName = req.body.actorName;
+
+      // Track field changes
+      for (const [field, newValue] of Object.entries(changes)) {
+        const oldValue = (existing as any)[field];
+        if (String(oldValue ?? "") !== String(newValue ?? "")) {
+          await storage.createAssetTimelineEvent({
+            assetId: req.params.id,
+            eventType: "field_changed",
+            description: `Changed ${field}`,
+            fieldName: field,
+            oldValue: oldValue != null ? String(oldValue) : null,
+            newValue: newValue != null ? String(newValue) : null,
+            actorUserId,
+            actorName,
+          });
+
+          if (field === "assetTag" && existing.assetTag) {
+            await storage.createAssetTagHistory({
+              assetId: req.params.id,
+              oldTag: existing.assetTag,
+              newTag: String(newValue ?? ""),
+              changedByUserId: actorUserId || null,
+              changedByName: actorName || null,
+              reason: req.body.tagChangeReason || null,
+            });
+          }
+        }
+      }
+
+      if (changes.currentRoomId !== undefined || changes.siteId !== undefined) {
+        const roomChanged = changes.currentRoomId !== undefined && String(changes.currentRoomId ?? "") !== String(existing.currentRoomId ?? "");
+        const siteChanged = changes.siteId !== undefined && String(changes.siteId ?? "") !== String(existing.siteId ?? "");
+        if (roomChanged || siteChanged) {
+          await storage.createAssetRoomHistory({
+            assetId: req.params.id,
+            previousRoomId: existing.currentRoomId || null,
+            newRoomId: changes.currentRoomId ?? existing.currentRoomId ?? null,
+            previousSiteId: existing.siteId || null,
+            newSiteId: changes.siteId ?? existing.siteId ?? null,
+            changedByUserId: actorUserId || null,
+            changedByName: actorName || null,
+            reason: req.body.roomChangeReason || null,
+          });
+        }
+      }
+
+      const updated = await storage.updateAsset(req.params.id, changes);
+
+      // If location changed, propagate to child assets
+      if (changes.siteId || changes.currentRoomId) {
+        const children = await storage.getChildAssets(req.params.id);
+        for (const child of children) {
+          const childUpdates: any = {};
+          if (changes.siteId) childUpdates.siteId = changes.siteId;
+          if (changes.currentRoomId) childUpdates.currentRoomId = changes.currentRoomId;
+          await storage.updateAsset(child.id, childUpdates);
+          await storage.createAssetTimelineEvent({
+            assetId: child.id,
+            eventType: "location_inherited",
+            description: `Location updated via parent asset: ${existing.name} (${existing.assetTag})`,
+            actorUserId,
+            actorName,
+          });
+        }
+      }
+
+      res.json(updated);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  // Asset Tag History
+  app.get("/api/assets/:id/tag-history", async (req, res) => {
+    try {
+      const history = await storage.getAssetTagHistory(req.params.id);
+      res.json(history);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/duplicate-asset-tag-logs", async (_req, res) => {
+    try {
+      const logs = await storage.getDuplicateAssetTagLogs();
+      res.json(logs);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/assets/:id/room-history", async (req, res) => {
+    try {
+      const history = await storage.getAssetRoomHistory(req.params.id);
+      res.json(history);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  return httpServer;
+}
