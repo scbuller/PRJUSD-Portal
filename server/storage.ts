@@ -199,7 +199,7 @@ export interface IStorage extends IAuthStorage {
   upsertModuleConfig(config: InsertModuleConfig): Promise<ModuleConfig>;
 
   // Academic Calendar
-  getSchoolCalendar(filters?: { month?: string; year?: string; site?: string }): Promise<SchoolCalendarDay[]>;
+  getSchoolCalendar(filters?: { month?: string; year?: string; site?: string; fromDate?: string; toDate?: string }): Promise<SchoolCalendarDay[]>;
   getSchoolCalendarDay(date: string): Promise<SchoolCalendarDay | undefined>;
   upsertSchoolCalendarDay(day: InsertSchoolCalendarDay): Promise<SchoolCalendarDay>;
   bulkUpsertSchoolCalendarDays(days: InsertSchoolCalendarDay[]): Promise<SchoolCalendarDay[]>;
@@ -1397,18 +1397,22 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Academic Calendar
-  async getSchoolCalendar(filters?: { month?: string; year?: string; site?: string }): Promise<SchoolCalendarDay[]> {
+  async getSchoolCalendar(filters?: { month?: string; year?: string; site?: string; fromDate?: string; toDate?: string }): Promise<SchoolCalendarDay[]> {
     const conditions: any[] = [];
     if (filters?.site) conditions.push(or(eq(schoolCalendar.site, filters.site), sql`${schoolCalendar.site} IS NULL`));
-    if (filters?.year) {
-      conditions.push(gte(schoolCalendar.calendarDate, `${filters.year}-01-01`));
-      conditions.push(lte(schoolCalendar.calendarDate, `${filters.year}-12-31`));
-    }
-    if (filters?.month && filters?.year) {
-      const m = filters.month.padStart(2, '0');
-      const lastDay = new Date(parseInt(filters.year), parseInt(filters.month), 0).getDate();
-      conditions.push(gte(schoolCalendar.calendarDate, `${filters.year}-${m}-01`));
-      conditions.push(lte(schoolCalendar.calendarDate, `${filters.year}-${m}-${String(lastDay).padStart(2, '0')}`));
+    if (filters?.fromDate && filters?.toDate) {
+      conditions.push(gte(schoolCalendar.calendarDate, filters.fromDate));
+      conditions.push(lte(schoolCalendar.calendarDate, filters.toDate));
+    } else if (filters?.year) {
+      if (filters?.month) {
+        const m = filters.month.padStart(2, '0');
+        const lastDay = new Date(parseInt(filters.year), parseInt(filters.month), 0).getDate();
+        conditions.push(gte(schoolCalendar.calendarDate, `${filters.year}-${m}-01`));
+        conditions.push(lte(schoolCalendar.calendarDate, `${filters.year}-${m}-${String(lastDay).padStart(2, '0')}`));
+      } else {
+        conditions.push(gte(schoolCalendar.calendarDate, `${filters.year}-01-01`));
+        conditions.push(lte(schoolCalendar.calendarDate, `${filters.year}-12-31`));
+      }
     }
     const query = db.select().from(schoolCalendar).orderBy(schoolCalendar.calendarDate);
     if (conditions.length > 0) {

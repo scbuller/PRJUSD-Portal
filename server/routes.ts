@@ -1117,6 +1117,8 @@ export async function registerRoutes(
     if (req.query.month) filters.month = req.query.month;
     if (req.query.year) filters.year = req.query.year;
     if (req.query.site) filters.site = req.query.site;
+    if (req.query.fromDate) filters.fromDate = req.query.fromDate;
+    if (req.query.toDate) filters.toDate = req.query.toDate;
     const days = await storage.getSchoolCalendar(filters);
     res.json(days);
   });
@@ -1161,7 +1163,7 @@ export async function registerRoutes(
 
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
-  app.post('/api/calendar/upload', requireAuth, upload.single('file'), async (req: any, res) => {
+  app.post('/api/calendar/upload/preview', requireAuth, upload.single('file'), async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
     if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
@@ -1171,9 +1173,69 @@ export async function registerRoutes(
       return res.status(400).json({ message: "No file uploaded" });
     }
     try {
-      const events = await parseCalendarPDF(req.file.buffer);
-      if (events.length === 0) {
+      const academicYear = req.body?.academicYear;
+      if (!academicYear || isNaN(parseInt(academicYear))) {
+        return res.status(400).json({ message: "Academic year is required" });
+      }
+      const startYear = parseInt(academicYear);
+      const parsed = await parseCalendarPDF(req.file.buffer, startYear);
+      if (parsed.length === 0) {
         return res.status(400).json({ message: "No calendar events could be parsed from the PDF" });
+      }
+
+      const fromDate = `${startYear}-07-01`;
+      const toDate = `${startYear + 1}-06-30`;
+      const existing = await storage.getSchoolCalendar({ fromDate, toDate });
+      const existingMap = new Map<string, typeof existing[0]>();
+      existing.forEach((d) => existingMap.set(d.calendarDate, d));
+
+      const events = parsed.map((e: any) => {
+        const ex = existingMap.get(e.calendarDate);
+        let status = "new";
+        if (ex) {
+          if (ex.dayType === e.dayType && (ex.description || "") === (e.description || "")) {
+            status = "unchanged";
+          } else {
+            status = "changed";
+          }
+        }
+        return {
+          calendarDate: e.calendarDate,
+          dayType: e.dayType,
+          description: e.description,
+          status,
+          existingDayType: ex?.dayType || null,
+          existingDescription: ex?.description || null,
+        };
+      });
+
+      events.sort((a: any, b: any) => a.calendarDate.localeCompare(b.calendarDate));
+      res.json({ events, hasExisting: existing.length > 0, existingCount: existing.length });
+    } catch (err: any) {
+      console.error("Calendar PDF parse error:", err);
+      res.status(500).json({ message: "Failed to parse calendar PDF: " + (err.message || "Unknown error") });
+    }
+  });
+
+  app.post('/api/calendar/upload/confirm', requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+      return res.status(403).json({ message: "Only office staff and district admins can save calendar events" });
+    }
+    try {
+      const { events, academicYear } = req.body;
+      if (!events || !Array.isArray(events) || events.length === 0) {
+        return res.status(400).json({ message: "No events to save" });
+      }
+      if (academicYear) {
+        const startYear = parseInt(academicYear);
+        const fromDate = `${startYear}-07-01`;
+        const toDate = `${startYear + 1}-06-30`;
+        const outOfRange = events.filter((e: any) => e.calendarDate < fromDate || e.calendarDate > toDate);
+        if (outOfRange.length > 0) {
+          return res.status(400).json({ message: `${outOfRange.length} event(s) fall outside the ${startYear}-${startYear + 1} academic year range` });
+        }
       }
       const daysToInsert = events.map((e: any) => ({
         calendarDate: e.calendarDate,
@@ -1183,10 +1245,10 @@ export async function registerRoutes(
         createdBy: userId,
       }));
       const results = await storage.bulkUpsertSchoolCalendarDays(daysToInsert);
-      res.json({ parsed: events.length, saved: results.length, events });
+      res.json({ saved: results.length });
     } catch (err: any) {
-      console.error("Calendar PDF parse error:", err);
-      res.status(500).json({ message: "Failed to parse calendar PDF: " + (err.message || "Unknown error") });
+      console.error("Calendar save error:", err);
+      res.status(500).json({ message: "Failed to save calendar events: " + (err.message || "Unknown error") });
     }
   });
 

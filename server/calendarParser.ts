@@ -113,12 +113,15 @@ function parseDateRange(text: string, schoolYear: { startYear: number; endYear: 
   return [];
 }
 
-export async function parseCalendarPDF(buffer: Buffer): Promise<ParsedCalendarEvent[]> {
+export async function parseCalendarPDF(buffer: Buffer, overrideStartYear?: number): Promise<ParsedCalendarEvent[]> {
   const text = await extractTextFromPDF(buffer);
   const events: ParsedCalendarEvent[] = [];
   const seenDates = new Set<string>();
 
-  const schoolYear = inferSchoolYear(text);
+  const inferred = inferSchoolYear(text);
+  const schoolYear = overrideStartYear
+    ? { startYear: overrideStartYear, endYear: overrideStartYear + 1 }
+    : inferred;
 
   const lines = text.split("\n").map((l: string) => l.trim()).filter((l: string) => l.length > 0);
 

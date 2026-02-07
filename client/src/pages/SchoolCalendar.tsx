@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Layout } from "@/components/Layout";
 import { useProfile } from "@/hooks/use-profile";
@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -34,8 +35,28 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Calendar, ChevronLeft, ChevronRight, Plus, Upload, List, LayoutGrid } from "lucide-react";
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Upload,
+  List,
+  LayoutGrid,
+  CheckCircle2,
+  AlertTriangle,
+  FileText,
+  ArrowRightLeft,
+} from "lucide-react";
 import { motion } from "framer-motion";
 
 type DayType = "school_day" | "pd_day" | "holiday" | "vacation" | "minimum_day" | "other";
@@ -45,6 +66,19 @@ interface CalendarDay {
   calendarDate: string;
   dayType: DayType;
   description?: string;
+}
+
+interface ParsedEvent {
+  calendarDate: string;
+  dayType: DayType;
+  description: string;
+}
+
+interface ImportEvent extends ParsedEvent {
+  status: "new" | "changed" | "unchanged";
+  existingDayType?: DayType;
+  existingDescription?: string;
+  selected: boolean;
 }
 
 const DAY_TYPE_CONFIG: Record<DayType, { label: string; dotClass: string; badgeClass: string }> = {
@@ -57,6 +91,31 @@ const DAY_TYPE_CONFIG: Record<DayType, { label: string; dotClass: string; badgeC
 };
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function getAcademicYear(date: Date): number {
+  const month = date.getMonth();
+  return month >= 6 ? date.getFullYear() : date.getFullYear() - 1;
+}
+
+function getAcademicYearLabel(startYear: number): string {
+  return `${startYear}-${startYear + 1}`;
+}
+
+function getAcademicYearDateRange(startYear: number) {
+  return {
+    fromDate: `${startYear}-07-01`,
+    toDate: `${startYear + 1}-06-30`,
+  };
+}
+
+function generateAcademicYearOptions(): { value: string; label: string }[] {
+  const currentAY = getAcademicYear(new Date());
+  const options = [];
+  for (let y = currentAY - 2; y <= currentAY + 2; y++) {
+    options.push({ value: String(y), label: getAcademicYearLabel(y) });
+  }
+  return options;
+}
 
 export default function SchoolCalendar() {
   const { data: profile } = useProfile();
@@ -73,8 +132,16 @@ export default function SchoolCalendar() {
   const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [uploadAcademicYear, setUploadAcademicYear] = useState(String(getAcademicYear(new Date())));
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [importEvents, setImportEvents] = useState<ImportEvent[]>([]);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [isOverwrite, setIsOverwrite] = useState(false);
+
   const month = currentDate.getMonth() + 1;
   const year = currentDate.getFullYear();
+  const academicYear = getAcademicYear(currentDate);
 
   const isAdmin = profile?.role === "office" || profile?.role === "district_admin";
 
@@ -89,12 +156,14 @@ export default function SchoolCalendar() {
     },
   });
 
-  const { data: allYearDays } = useQuery<CalendarDay[]>({
-    queryKey: ["/api/calendar", "year", year],
+  const academicYearRange = getAcademicYearDateRange(academicYear);
+  const { data: academicYearDays, isLoading: isListLoading } = useQuery<CalendarDay[]>({
+    queryKey: ["/api/calendar", "academic-year", academicYear],
     queryFn: async () => {
-      const res = await fetch(`/api/calendar?year=${year}`, {
-        credentials: "include",
-      });
+      const res = await fetch(
+        `/api/calendar?fromDate=${academicYearRange.fromDate}&toDate=${academicYearRange.toDate}`,
+        { credentials: "include" }
+      );
       if (!res.ok) throw new Error("Failed to fetch calendar");
       return res.json();
     },
@@ -133,11 +202,12 @@ export default function SchoolCalendar() {
     },
   });
 
-  const uploadMutation = useMutation({
-    mutationFn: async (file: File) => {
+  const previewMutation = useMutation({
+    mutationFn: async ({ file, academicYear }: { file: File; academicYear: string }) => {
       const formData = new FormData();
       formData.append("file", file);
-      const res = await fetch("/api/calendar/upload", {
+      formData.append("academicYear", academicYear);
+      const res = await fetch("/api/calendar/upload/preview", {
         method: "POST",
         body: formData,
         credentials: "include",
@@ -149,31 +219,115 @@ export default function SchoolCalendar() {
       return res.json();
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/calendar"] });
-      toast({
-        title: "Calendar Imported",
-        description: `Parsed ${data.parsed} events and saved ${data.saved} calendar entries.`,
-      });
+      const events: ImportEvent[] = data.events.map((e: any) => ({
+        ...e,
+        selected: e.status !== "unchanged",
+      }));
+      setImportEvents(events);
+      setIsOverwrite(data.hasExisting);
+      setUploadDialogOpen(false);
+      setReviewDialogOpen(true);
     },
     onError: (err: Error) => {
       toast({ title: "Upload Error", description: err.message, variant: "destructive" });
     },
   });
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const confirmMutation = useMutation({
+    mutationFn: async ({ events, academicYear }: { events: { calendarDate: string; dayType: DayType; description: string }[]; academicYear: string }) => {
+      const res = await fetch("/api/calendar/upload/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ events, academicYear }),
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ message: "Save failed" }));
+        throw new Error(err.message);
+      }
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/calendar"] });
+      setReviewDialogOpen(false);
+      setImportEvents([]);
+      setPendingFile(null);
+      toast({
+        title: "Calendar Imported",
+        description: `Saved ${data.saved} calendar entries for ${getAcademicYearLabel(parseInt(uploadAcademicYear))}.`,
+      });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Save Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const handleUploadClick = () => {
+    setUploadAcademicYear(String(getAcademicYear(new Date())));
+    setUploadDialogOpen(true);
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       if (file.type !== "application/pdf") {
         toast({ title: "Invalid file", description: "Please upload a PDF file.", variant: "destructive" });
         return;
       }
-      uploadMutation.mutate(file);
+      setPendingFile(file);
+      previewMutation.mutate({ file, academicYear: uploadAcademicYear });
     }
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  const handleStartUpload = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleConfirmImport = () => {
+    const selected = importEvents.filter((e) => e.selected);
+    if (selected.length === 0) {
+      toast({ title: "No events selected", description: "Please select at least one event to import.", variant: "destructive" });
+      return;
+    }
+    confirmMutation.mutate({
+      events: selected.map((e) => ({
+        calendarDate: e.calendarDate,
+        dayType: e.dayType,
+        description: e.description,
+      })),
+      academicYear: uploadAcademicYear,
+    });
+  };
+
+  const toggleEventSelection = (index: number) => {
+    setImportEvents((prev) =>
+      prev.map((e, i) => (i === index ? { ...e, selected: !e.selected } : e))
+    );
+  };
+
+  const selectAll = () => setImportEvents((prev) => prev.map((e) => ({ ...e, selected: true })));
+  const deselectAll = () => setImportEvents((prev) => prev.map((e) => ({ ...e, selected: false })));
+  const selectNew = () => setImportEvents((prev) => prev.map((e) => ({ ...e, selected: e.status === "new" })));
+  const selectChanged = () => setImportEvents((prev) => prev.map((e) => ({ ...e, selected: e.status !== "unchanged" })));
+
+  const importStats = useMemo(() => {
+    const newCount = importEvents.filter((e) => e.status === "new").length;
+    const changedCount = importEvents.filter((e) => e.status === "changed").length;
+    const unchangedCount = importEvents.filter((e) => e.status === "unchanged").length;
+    const selectedCount = importEvents.filter((e) => e.selected).length;
+    return { newCount, changedCount, unchangedCount, selectedCount, total: importEvents.length };
+  }, [importEvents]);
+
   const handlePrevMonth = () => setCurrentDate(subMonths(currentDate, 1));
   const handleNextMonth = () => setCurrentDate(addMonths(currentDate, 1));
+
+  const handlePrevAcademicYear = () => {
+    setCurrentDate(new Date(academicYear - 1, 6, 1));
+  };
+  const handleNextAcademicYear = () => {
+    setCurrentDate(new Date(academicYear + 1, 6, 1));
+  };
 
   const handleDayTypeChange = (_dateStr: string, dayType: DayType) => {
     setSelectedType(dayType);
@@ -226,7 +380,7 @@ export default function SchoolCalendar() {
     return dayTypeMap.get(key)?.description || "";
   };
 
-  const listEvents = (allYearDays || [])
+  const listEvents = (academicYearDays || [])
     .filter((d) => d.description || d.dayType !== "school_day")
     .sort((a, b) => a.calendarDate.localeCompare(b.calendarDate));
 
@@ -239,7 +393,8 @@ export default function SchoolCalendar() {
               Academic Calendar
             </h1>
             <p className="text-muted-foreground">
-              {isAdmin ? "Manage academic calendar and day types." : "View academic calendar."}
+              {isAdmin ? "Manage academic calendar and day types." : "View academic calendar."}{" "}
+              <span className="font-medium">{getAcademicYearLabel(academicYear)}</span>
             </p>
           </div>
 
@@ -271,18 +426,18 @@ export default function SchoolCalendar() {
                   ref={fileInputRef}
                   type="file"
                   accept=".pdf"
-                  onChange={handleFileUpload}
+                  onChange={handleFileSelect}
                   className="hidden"
                   data-testid="input-upload-calendar"
                 />
                 <Button
                   variant="outline"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadMutation.isPending}
+                  onClick={handleUploadClick}
+                  disabled={previewMutation.isPending}
                   data-testid="button-upload-calendar"
                 >
                   <Upload className="mr-2 h-4 w-4" />
-                  {uploadMutation.isPending ? "Importing..." : "Upload Calendar"}
+                  {previewMutation.isPending ? "Processing..." : "Upload Calendar"}
                 </Button>
 
                 <Popover open={bulkOpen} onOpenChange={setBulkOpen}>
@@ -382,6 +537,9 @@ export default function SchoolCalendar() {
                   >
                     <Calendar className="h-5 w-5 text-muted-foreground" />
                     {format(currentDate, "MMMM yyyy")}
+                    <span className="text-sm font-normal text-muted-foreground">
+                      ({getAcademicYearLabel(academicYear)})
+                    </span>
                   </h2>
                   <Button
                     variant="outline"
@@ -533,32 +691,38 @@ export default function SchoolCalendar() {
                     data-testid="text-list-title"
                   >
                     <Calendar className="h-5 w-5 text-muted-foreground" />
-                    Events for {year}
+                    Academic Year {getAcademicYearLabel(academicYear)}
                   </h2>
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setCurrentDate(new Date(year - 1, 0, 1))}
+                      onClick={handlePrevAcademicYear}
                       data-testid="button-prev-year"
                     >
                       <ChevronLeft className="h-4 w-4 mr-1" />
-                      {year - 1}
+                      {getAcademicYearLabel(academicYear - 1)}
                     </Button>
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setCurrentDate(new Date(year + 1, 0, 1))}
+                      onClick={handleNextAcademicYear}
                       data-testid="button-next-year"
                     >
-                      {year + 1}
+                      {getAcademicYearLabel(academicYear + 1)}
                       <ChevronRight className="h-4 w-4 ml-1" />
                     </Button>
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
-                {listEvents.length === 0 ? (
+                {isListLoading ? (
+                  <div className="space-y-2">
+                    {Array.from({ length: 8 }).map((_, i) => (
+                      <Skeleton key={i} className="h-10 w-full rounded-md" />
+                    ))}
+                  </div>
+                ) : listEvents.length === 0 ? (
                   <div className="text-center py-12 text-muted-foreground">
                     <Calendar className="h-10 w-10 mx-auto mb-3 opacity-40" />
                     <p className="font-medium">No calendar events found</p>
@@ -614,6 +778,199 @@ export default function SchoolCalendar() {
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Upload className="h-5 w-5" />
+              Upload Academic Calendar
+            </DialogTitle>
+            <DialogDescription>
+              Select the academic year for this calendar, then choose a PDF file to upload.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Academic Year</Label>
+              <Select value={uploadAcademicYear} onValueChange={setUploadAcademicYear}>
+                <SelectTrigger data-testid="select-upload-academic-year">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {generateAcademicYearOptions().map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                July {uploadAcademicYear} through June {parseInt(uploadAcademicYear) + 1}
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setUploadDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleStartUpload}
+              disabled={previewMutation.isPending}
+              data-testid="button-select-pdf"
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              {previewMutation.isPending ? "Processing..." : "Select PDF File"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={reviewDialogOpen} onOpenChange={(open) => {
+        if (!open && !confirmMutation.isPending) {
+          setReviewDialogOpen(false);
+        }
+      }}>
+        <DialogContent className="sm:max-w-2xl max-h-[80vh] flex flex-col">
+          <DialogHeader className="shrink-0">
+            <DialogTitle className="flex items-center gap-2">
+              {isOverwrite ? (
+                <ArrowRightLeft className="h-5 w-5 text-amber-500" />
+              ) : (
+                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+              )}
+              {isOverwrite ? "Review Calendar Changes" : "Review Calendar Import"}
+            </DialogTitle>
+            <DialogDescription>
+              {isOverwrite
+                ? `This academic year (${getAcademicYearLabel(parseInt(uploadAcademicYear))}) already has calendar data. Review the proposed changes below.`
+                : `Review the events parsed from the uploaded calendar for ${getAcademicYearLabel(parseInt(uploadAcademicYear))}.`}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex items-center gap-3 flex-wrap py-2 shrink-0">
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+              <span>New: {importStats.newCount}</span>
+            </div>
+            {isOverwrite && (
+              <div className="flex items-center gap-1.5 text-xs">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                <span>Changed: {importStats.changedCount}</span>
+              </div>
+            )}
+            {isOverwrite && (
+              <div className="flex items-center gap-1.5 text-xs">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-400" />
+                <span>Unchanged: {importStats.unchangedCount}</span>
+              </div>
+            )}
+            <span className="text-xs text-muted-foreground">
+              {importStats.selectedCount} of {importStats.total} selected
+            </span>
+            <div className="ml-auto flex items-center gap-1.5">
+              <Button variant="outline" size="sm" onClick={selectAll} data-testid="button-select-all">
+                Select All
+              </Button>
+              <Button variant="outline" size="sm" onClick={deselectAll} data-testid="button-deselect-all">
+                Deselect All
+              </Button>
+              {isOverwrite && (
+                <>
+                  <Button variant="outline" size="sm" onClick={selectNew} data-testid="button-select-new">
+                    New Only
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={selectChanged} data-testid="button-select-changed">
+                    New + Changed
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto border rounded-md">
+            <div className="divide-y">
+              {importEvents.map((event, index) => {
+                const config = DAY_TYPE_CONFIG[event.dayType] || DAY_TYPE_CONFIG.other;
+                const dateObj = parseISO(event.calendarDate);
+
+                return (
+                  <div
+                    key={event.calendarDate}
+                    className={`flex items-center gap-3 px-3 py-2 ${
+                      event.selected ? "bg-primary/5" : ""
+                    } ${event.status === "unchanged" ? "opacity-60" : ""}`}
+                    data-testid={`import-event-${event.calendarDate}`}
+                  >
+                    <Checkbox
+                      checked={event.selected}
+                      onCheckedChange={() => toggleEventSelection(index)}
+                      data-testid={`checkbox-event-${event.calendarDate}`}
+                    />
+                    <div className="w-20 shrink-0">
+                      <span className="text-sm font-medium">{format(dateObj, "MMM d")}</span>
+                      <span className="text-xs text-muted-foreground ml-1">{format(dateObj, "EEE")}</span>
+                    </div>
+                    <Badge
+                      variant="secondary"
+                      className={`shrink-0 text-[11px] ${config.badgeClass}`}
+                    >
+                      <span className={`w-2 h-2 rounded-full mr-1 ${config.dotClass}`} />
+                      {config.label}
+                    </Badge>
+                    <span className="text-sm truncate flex-1 min-w-0">
+                      {event.description}
+                    </span>
+                    <div className="shrink-0">
+                      {event.status === "new" && (
+                        <Badge variant="secondary" className="text-[10px] bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3 mr-0.5" />
+                          New
+                        </Badge>
+                      )}
+                      {event.status === "changed" && (
+                        <Badge variant="secondary" className="text-[10px] bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                          <AlertTriangle className="h-3 w-3 mr-0.5" />
+                          Changed
+                        </Badge>
+                      )}
+                      {event.status === "unchanged" && (
+                        <span className="text-[10px] text-muted-foreground">No change</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {importEvents.some((e) => e.status === "changed" && e.selected) && (
+            <div className="text-xs text-amber-600 dark:text-amber-400 flex items-start gap-1.5 py-1 shrink-0">
+              <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+              <span>Selected "Changed" events will overwrite existing calendar entries for those dates.</span>
+            </div>
+          )}
+
+          <DialogFooter className="shrink-0 gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setReviewDialogOpen(false)}
+              disabled={confirmMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleConfirmImport}
+              disabled={importStats.selectedCount === 0 || confirmMutation.isPending}
+              data-testid="button-confirm-import"
+            >
+              {confirmMutation.isPending
+                ? "Saving..."
+                : `Import ${importStats.selectedCount} Event${importStats.selectedCount !== 1 ? "s" : ""}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }
