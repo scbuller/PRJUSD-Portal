@@ -89,7 +89,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <School className="h-6 w-6 text-primary" />
             </div>
             <div>
-              <h1 className="font-display font-bold text-lg leading-tight">School Insight</h1>
+              <h1 className="font-display font-bold text-lg leading-tight">PRJUSD Portal</h1>
               <p className="text-xs text-muted-foreground font-medium">Safe Schools Initiative</p>
             </div>
           </div>
@@ -123,7 +123,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <header className="md:hidden sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-md px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <School className="h-6 w-6 text-primary" />
-            <h1 className="font-display font-bold">School Insight</h1>
+            <h1 className="font-display font-bold">PRJUSD Portal</h1>
           </div>
           <Sheet>
             <SheetTrigger asChild>

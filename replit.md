@@ -1,8 +1,8 @@
-# School Insight
+# PRJUSD Portal
 
 ## Overview
 
-School Insight is a PBIS-aligned school safety and incident management platform designed for K-12 education, inspired by the SWIS (School-Wide Information System) from PBISApps.org. It allows teachers, office staff, and district administrators to log SWIS-standard Office Discipline Referrals (ODRs), track interventions, view SWIS-style analytics dashboards with drill-down filtering, generate equity reports, and optionally integrate with the Aeries Student Information System (SIS). The application uses role-based access control with three tiers: Teacher, Office, and District Admin.
+PRJUSD Portal is a PBIS-aligned school safety and incident management platform designed for K-12 education, inspired by the SWIS (School-Wide Information System) from PBISApps.org. It allows teachers, office staff, and district administrators to log SWIS-standard Office Discipline Referrals (ODRs), track interventions, view SWIS-style analytics dashboards with drill-down filtering, generate equity reports, and optionally integrate with the Aeries Student Information System (SIS). The application uses role-based access control with three tiers: Teacher, Office, and District Admin.
 
 ### SWIS-Inspired Features
 - **Office Discipline Referral (ODR) Form**: Structured Who/What/When/Where entry with standardized fields (location, motivation, admin action, time of day, others involved)

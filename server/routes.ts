@@ -223,7 +223,7 @@ export async function registerRoutes(
     const data = await storage.getSwisAnalytics(filters);
     const sections: string[] = [];
 
-    sections.push(`School Insight - SWIS Report Export`);
+    sections.push(`PRJUSD Portal - SWIS Report Export`);
     sections.push(`Generated: ${new Date().toLocaleDateString()}`);
     sections.push(``);
 
@@ -286,7 +286,7 @@ export async function registerRoutes(
     const data = await storage.getEquityReport(filters);
     const sections: string[] = [];
 
-    sections.push(`School Insight - Equity Report Export`);
+    sections.push(`PRJUSD Portal - Equity Report Export`);
     sections.push(`Generated: ${new Date().toLocaleDateString()}`);
     sections.push(`For CA LCAP Reporting`);
     sections.push(``);

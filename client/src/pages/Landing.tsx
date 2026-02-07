@@ -24,7 +24,7 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <School className="h-8 w-8 text-primary" />
-            <span className="font-display font-bold text-xl tracking-tight">School Insight</span>
+            <span className="font-display font-bold text-xl tracking-tight">PRJUSD Portal</span>
           </div>
           <a href="/api/login">
             <Button size="lg" className="font-semibold shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30 transition-all">
@@ -149,7 +149,7 @@ export default function Landing() {
 
       <footer className="bg-card border-t border-border py-12">
         <div className="max-w-7xl mx-auto px-4 text-center text-muted-foreground text-sm">
-          <p>&copy; {new Date().getFullYear()} School Insight. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} PRJUSD Portal. All rights reserved.</p>
         </div>
       </footer>
     </div>
