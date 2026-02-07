@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { School, ShieldCheck, BarChart3, Users } from "lucide-react";
 import { motion } from "framer-motion";
+import heroStudentsImg from "@assets/images/hero-students.png";
 
 export default function Landing() {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -83,8 +84,8 @@ export default function Landing() {
               <div className="absolute inset-0 bg-gradient-to-tr from-primary/20 to-accent/20 rounded-3xl blur-3xl -z-10" />
               {/* Unsplash abstract school/education image */}
               <img 
-                src="https://images.unsplash.com/photo-1577896335477-2858506f48db?q=80&w=2070&auto=format&fit=crop"
-                alt="Modern School Architecture" 
+                src={heroStudentsImg}
+                alt="Diverse group of TK-12 students" 
                 className="rounded-3xl shadow-2xl border border-white/20 w-full object-cover h-[500px] hover:scale-[1.02] transition-transform duration-500"
               />
               
