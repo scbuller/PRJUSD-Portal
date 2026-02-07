@@ -176,6 +176,31 @@ export async function registerRoutes(
     res.json(data);
   });
 
+  // --- Positive Behaviors ---
+  app.get(api.positiveBehaviors.leaderboard.path, requireAuth, async (req, res) => {
+    const leaderboard = await storage.getPositiveBehaviorLeaderboard();
+    res.json(leaderboard);
+  });
+
+  app.get(api.positiveBehaviors.list.path, requireAuth, async (req, res) => {
+    const filters: any = {};
+    if (req.query.studentId) filters.studentId = Number(req.query.studentId);
+    const behaviors = await storage.getPositiveBehaviors(filters);
+    res.json(behaviors);
+  });
+
+  app.post(api.positiveBehaviors.create.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    try {
+      const input = api.positiveBehaviors.create.input.parse(req.body);
+      const pb = await storage.createPositiveBehavior({ ...input, awardedBy: userId });
+      res.status(201).json(pb);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
   // --- Aeries Integration ---
   app.get(api.aeries.getConfig.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
@@ -298,6 +323,29 @@ async function seedDatabase() {
       await storage.createIncident({ ...data, reporterId: demoReporterId });
     }
 
-    console.log("SWIS demo seeding complete: 8 students, 18 incidents.");
+    // Seed positive behaviors for PBIS demo
+    const pbData = [
+      { studentId: s1.id, expectation: "respect" as const, points: 2, description: "Helped a new student find their classroom", location: "hallway" as const, occurredAt: new Date("2026-01-07T08:30:00") },
+      { studentId: s4.id, expectation: "responsibility" as const, points: 1, description: "Turned in all homework on time this week", location: "classroom" as const, occurredAt: new Date("2026-01-08T14:00:00") },
+      { studentId: s5.id, expectation: "safety" as const, points: 1, description: "Reminded peers about lab safety rules", location: "classroom" as const, occurredAt: new Date("2026-01-09T10:30:00") },
+      { studentId: s8.id, expectation: "kindness" as const, points: 3, description: "Organized a study group for struggling classmates", location: "library" as const, occurredAt: new Date("2026-01-10T15:00:00") },
+      { studentId: s4.id, expectation: "perseverance" as const, points: 2, description: "Stayed after class to finish challenging math problems", location: "classroom" as const, occurredAt: new Date("2026-01-13T15:30:00") },
+      { studentId: s1.id, expectation: "integrity" as const, points: 1, description: "Returned found lunch money to the office", location: "cafeteria" as const, occurredAt: new Date("2026-01-14T12:15:00") },
+      { studentId: s3.id, expectation: "respect" as const, points: 1, description: "Used kind words when disagreeing in group work", location: "classroom" as const, occurredAt: new Date("2026-01-15T09:45:00") },
+      { studentId: s8.id, expectation: "responsibility" as const, points: 2, description: "Volunteered to clean up the cafeteria", location: "cafeteria" as const, occurredAt: new Date("2026-01-16T12:45:00") },
+      { studentId: s5.id, expectation: "kindness" as const, points: 2, description: "Shared supplies with a student who forgot theirs", location: "classroom" as const, occurredAt: new Date("2026-01-20T10:00:00") },
+      { studentId: s7.id, expectation: "safety" as const, points: 1, description: "Walked on the right side of the hallway", location: "hallway" as const, occurredAt: new Date("2026-01-21T08:00:00") },
+      { studentId: s4.id, expectation: "respect" as const, points: 2, description: "Actively listened during peer presentations", location: "classroom" as const, occurredAt: new Date("2026-01-22T11:00:00") },
+      { studentId: s8.id, expectation: "perseverance" as const, points: 3, description: "Completed extra credit project with excellent research", location: "library" as const, occurredAt: new Date("2026-01-27T14:30:00") },
+      { studentId: s1.id, expectation: "kindness" as const, points: 1, description: "Included a shy student in lunch group", location: "cafeteria" as const, occurredAt: new Date("2026-01-28T12:00:00") },
+      { studentId: s6.id, expectation: "perseverance" as const, points: 2, description: "Completed all assignments despite challenges", location: "classroom" as const, occurredAt: new Date("2026-01-29T14:00:00") },
+      { studentId: s2.id, expectation: "responsibility" as const, points: 1, description: "Cleaned up after science experiment without being asked", location: "classroom" as const, occurredAt: new Date("2026-02-03T11:30:00") },
+    ];
+
+    for (const data of pbData) {
+      await storage.createPositiveBehavior({ ...data, awardedBy: demoReporterId });
+    }
+
+    console.log("SWIS demo seeding complete: 8 students, 18 incidents, 15 positive behaviors.");
   }
 }

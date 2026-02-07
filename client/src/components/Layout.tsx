@@ -12,7 +12,8 @@ import {
   School,
   ClipboardList,
   Database,
-  BarChart3
+  BarChart3,
+  Star
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,6 +58,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <>
           <NavItem href="/incidents/new" icon={PlusCircle} label="New Report" />
           <NavItem href="/incidents" icon={FileText} label="My Reports" />
+          <NavItem href="/positive-behaviors" icon={Star} label="PBIS Points" />
         </>
       )}
 
@@ -65,6 +67,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <NavItem href="/incidents/new" icon={PlusCircle} label="New Referral" />
           <NavItem href="/incidents" icon={ClipboardList} label="All Incidents" />
           <NavItem href="/students" icon={Users} label="Students" />
+          <NavItem href="/positive-behaviors" icon={Star} label="PBIS Points" />
           <NavItem href="/analytics" icon={BarChart3} label="SWIS Reports" />
           {isDistrict && <NavItem href="/aeries" icon={Database} label="Aeries SIS" />}
         </>

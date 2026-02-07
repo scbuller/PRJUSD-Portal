@@ -37,6 +37,11 @@ export const ethnicityEnum = pgEnum('student_ethnicity', [
   'pacific_islander', 'white', 'two_or_more', 'not_specified'
 ]);
 
+// PBIS positive behavior expectations
+export const pbisExpectationEnum = pgEnum('pbis_expectation', [
+  'respect', 'responsibility', 'safety', 'kindness', 'perseverance', 'integrity'
+]);
+
 // Tables
 export const profiles = pgTable("profiles", {
   id: serial("id").primaryKey(),
@@ -98,6 +103,18 @@ export const interventions = pgTable("interventions", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const positiveBehaviors = pgTable("positive_behaviors", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  awardedBy: varchar("awarded_by").notNull(),
+  expectation: pbisExpectationEnum("expectation").notNull(),
+  points: integer("points").notNull().default(1),
+  description: text("description"),
+  location: incidentLocationEnum("location"),
+  occurredAt: timestamp("occurred_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const profilesRelations = relations(profiles, ({ one }) => ({
   user: one(users, { fields: [profiles.userId], references: [users.id] }),
@@ -106,6 +123,7 @@ export const profilesRelations = relations(profiles, ({ one }) => ({
 export const studentsRelations = relations(students, ({ many }) => ({
   incidents: many(incidents),
   interventions: many(interventions),
+  positiveBehaviors: many(positiveBehaviors),
 }));
 
 export const incidentsRelations = relations(incidents, ({ one, many }) => ({
@@ -120,12 +138,18 @@ export const interventionsRelations = relations(interventions, ({ one }) => ({
   staff: one(users, { fields: [interventions.staffId], references: [users.id] }),
 }));
 
+export const positiveBehaviorsRelations = relations(positiveBehaviors, ({ one }) => ({
+  student: one(students, { fields: [positiveBehaviors.studentId], references: [students.id] }),
+  awardedByUser: one(users, { fields: [positiveBehaviors.awardedBy], references: [users.id] }),
+}));
+
 // Schemas
 export const insertAeriesConfigSchema = createInsertSchema(aeriesConfig).omit({ id: true, createdAt: true });
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
 export const insertStudentSchema = createInsertSchema(students).omit({ id: true, createdAt: true });
 export const insertIncidentSchema = createInsertSchema(incidents).omit({ id: true, createdAt: true, reporterId: true }); // reporterId handled by backend
 export const insertInterventionSchema = createInsertSchema(interventions).omit({ id: true, createdAt: true, staffId: true }); // staffId handled by backend
+export const insertPositiveBehaviorSchema = createInsertSchema(positiveBehaviors).omit({ id: true, createdAt: true, awardedBy: true }); // awardedBy handled by backend
 
 // Types
 export type Profile = typeof profiles.$inferSelect;
@@ -138,7 +162,10 @@ export type Intervention = typeof interventions.$inferSelect;
 export type InsertIntervention = z.infer<typeof insertInterventionSchema>;
 export type AeriesConfig = typeof aeriesConfig.$inferSelect;
 export type InsertAeriesConfig = z.infer<typeof insertAeriesConfigSchema>;
+export type PositiveBehavior = typeof positiveBehaviors.$inferSelect;
+export type InsertPositiveBehavior = z.infer<typeof insertPositiveBehaviorSchema>;
 
 // Custom Types for API
 export type IncidentWithStudent = Incident & { student: Student; reporter?: { firstName: string | null; lastName: string | null } };
 export type InterventionWithDetails = Intervention & { student: Student; incident?: Incident; staff?: { firstName: string | null; lastName: string | null } };
+export type PositiveBehaviorWithStudent = PositiveBehavior & { student: Student };

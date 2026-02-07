@@ -1,11 +1,12 @@
 
 import { db } from "./db";
 import { 
-  users, profiles, students, incidents, interventions, aeriesConfig,
+  users, profiles, students, incidents, interventions, aeriesConfig, positiveBehaviors,
   type User, type UpsertUser, type Profile, type InsertProfile,
   type Student, type InsertStudent, type Incident, type InsertIncident,
   type Intervention, type InsertIntervention,
-  type AeriesConfig, type InsertAeriesConfig
+  type AeriesConfig, type InsertAeriesConfig,
+  type PositiveBehavior, type InsertPositiveBehavior
 } from "@shared/schema";
 import { eq, desc, and, count, sql, gte, lte } from "drizzle-orm";
 import { IAuthStorage } from "./replit_integrations/auth/storage";
@@ -62,6 +63,11 @@ export interface IStorage extends IAuthStorage {
   getAnalytics(): Promise<any>;
   getSwisAnalytics(filters?: SwisFilters): Promise<SwisAnalyticsResult>;
   getEquityReport(filters?: SwisFilters): Promise<EquityReportResult>;
+
+  // Positive Behaviors
+  getPositiveBehaviors(filters?: { studentId?: number }): Promise<(PositiveBehavior & { student: Student })[]>;
+  createPositiveBehavior(pb: InsertPositiveBehavior & { awardedBy: string }): Promise<PositiveBehavior>;
+  getPositiveBehaviorLeaderboard(): Promise<{ studentId: number; firstName: string; lastName: string; grade: number; totalPoints: number }[]>;
 
   // Aeries Config
   getAeriesConfig(): Promise<AeriesConfig | undefined>;
@@ -411,6 +417,55 @@ export class DatabaseStorage implements IStorage {
       byIep: buildEquityData(byIepReferrals, byIepStudents, 'iepStatus'),
       byGrade: buildEquityData(byGradeReferrals, byGradeStudents, 'grade'),
     };
+  }
+
+  // Positive Behaviors
+  async getPositiveBehaviors(filters?: { studentId?: number }): Promise<(PositiveBehavior & { student: Student })[]> {
+    const query = db.select({
+      id: positiveBehaviors.id,
+      studentId: positiveBehaviors.studentId,
+      awardedBy: positiveBehaviors.awardedBy,
+      expectation: positiveBehaviors.expectation,
+      points: positiveBehaviors.points,
+      description: positiveBehaviors.description,
+      location: positiveBehaviors.location,
+      occurredAt: positiveBehaviors.occurredAt,
+      createdAt: positiveBehaviors.createdAt,
+      student: students
+    })
+    .from(positiveBehaviors)
+    .innerJoin(students, eq(positiveBehaviors.studentId, students.id))
+    .orderBy(desc(positiveBehaviors.occurredAt));
+
+    if (filters?.studentId) {
+      // @ts-ignore
+      query.where(eq(positiveBehaviors.studentId, filters.studentId));
+    }
+
+    return await query;
+  }
+
+  async createPositiveBehavior(pb: InsertPositiveBehavior & { awardedBy: string }): Promise<PositiveBehavior> {
+    const [newPb] = await db.insert(positiveBehaviors).values(pb).returning();
+    return newPb;
+  }
+
+  async getPositiveBehaviorLeaderboard(): Promise<{ studentId: number; firstName: string; lastName: string; grade: number; totalPoints: number }[]> {
+    const result = await db
+      .select({
+        studentId: students.id,
+        firstName: students.firstName,
+        lastName: students.lastName,
+        grade: students.grade,
+        totalPoints: sql<number>`coalesce(sum(${positiveBehaviors.points}), 0)`.as('total_points'),
+      })
+      .from(positiveBehaviors)
+      .innerJoin(students, eq(positiveBehaviors.studentId, students.id))
+      .groupBy(students.id, students.firstName, students.lastName, students.grade)
+      .orderBy(desc(sql`total_points`))
+      .limit(20);
+
+    return result.map(r => ({ ...r, totalPoints: Number(r.totalPoints) }));
   }
 
   // Aeries Config

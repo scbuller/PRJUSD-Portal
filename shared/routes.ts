@@ -6,13 +6,16 @@ import {
   insertInterventionSchema, 
   insertProfileSchema,
   insertAeriesConfigSchema,
+  insertPositiveBehaviorSchema,
   students,
   incidents,
   interventions,
   profiles,
   aeriesConfig,
+  positiveBehaviors,
   incidentTypeEnum,
-  interventionTypeEnum
+  interventionTypeEnum,
+  pbisExpectationEnum
 } from './schema';
 
 export const errorSchemas = {
@@ -186,6 +189,39 @@ export const api = {
           byIep: z.array(z.object({ iepStatus: z.boolean(), referralCount: z.number(), studentCount: z.number(), rate: z.number() })),
           byGrade: z.array(z.object({ grade: z.number(), referralCount: z.number(), studentCount: z.number(), rate: z.number() })),
         }),
+      },
+    },
+  },
+
+  // Positive Behaviors (PBIS)
+  positiveBehaviors: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/positive-behaviors' as const,
+      responses: {
+        200: z.array(z.custom<typeof positiveBehaviors.$inferSelect & { student: typeof students.$inferSelect }>()),
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/positive-behaviors' as const,
+      input: insertPositiveBehaviorSchema,
+      responses: {
+        201: z.custom<typeof positiveBehaviors.$inferSelect>(),
+        400: errorSchemas.validation,
+      },
+    },
+    leaderboard: {
+      method: 'GET' as const,
+      path: '/api/positive-behaviors/leaderboard' as const,
+      responses: {
+        200: z.array(z.object({
+          studentId: z.number(),
+          firstName: z.string(),
+          lastName: z.string(),
+          grade: z.number(),
+          totalPoints: z.number(),
+        })),
       },
     },
   },
