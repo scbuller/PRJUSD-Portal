@@ -4,6 +4,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
+import { insertDeviceSchema, insertAupSignatureSchema, insertInsurancePlanSchema } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import PDFDocument from "pdfkit";
 import multer from "multer";
@@ -1196,7 +1197,9 @@ export async function registerRoutes(
       if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
         return res.status(403).json({ message: "Not authorized to manage devices" });
       }
-      const device = await storage.createDevice(req.body);
+      const parsed = insertDeviceSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Invalid device data", errors: parsed.error.flatten() });
+      const device = await storage.createDevice(parsed.data);
       res.json(device);
     } catch (err) {
       res.status(500).json({ message: "Failed to create device" });
@@ -1212,7 +1215,9 @@ export async function registerRoutes(
       }
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid device ID" });
-      const device = await storage.updateDevice(id, req.body);
+      const parsed = insertDeviceSchema.partial().safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Invalid device data", errors: parsed.error.flatten() });
+      const device = await storage.updateDevice(id, parsed.data);
       res.json(device);
     } catch (err) {
       res.status(500).json({ message: "Failed to update device" });
@@ -1256,9 +1261,15 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Only users with Manage AUP permission can upload documents" });
       }
       if (!req.file) return res.status(400).json({ message: "No file uploaded" });
+      if (req.file.mimetype !== 'application/pdf' && !req.file.originalname.toLowerCase().endsWith('.pdf')) {
+        return res.status(400).json({ message: "Only PDF files are accepted" });
+      }
       const { academicYear, aupType, title } = req.body;
       if (!academicYear || !aupType || !title) {
         return res.status(400).json({ message: "Academic year, AUP type, and title are required" });
+      }
+      if (!['student', 'staff'].includes(aupType)) {
+        return res.status(400).json({ message: "AUP type must be 'student' or 'staff'" });
       }
       const fileData = req.file.buffer.toString('base64');
       const doc = await storage.createAupDocument({
@@ -1333,7 +1344,9 @@ export async function registerRoutes(
       if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
         return res.status(403).json({ message: "Not authorized to record AUP signatures" });
       }
-      const sig = await storage.createAupSignature(req.body);
+      const parsed = insertAupSignatureSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Invalid signature data", errors: parsed.error.flatten() });
+      const sig = await storage.createAupSignature(parsed.data);
       res.json(sig);
     } catch (err) {
       res.status(500).json({ message: "Failed to record AUP signature" });
@@ -1381,7 +1394,9 @@ export async function registerRoutes(
       if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
         return res.status(403).json({ message: "Not authorized to manage insurance plans" });
       }
-      const plan = await storage.createInsurancePlan({ ...req.body, createdBy: userId });
+      const parsed = insertInsurancePlanSchema.safeParse({ ...req.body, createdBy: userId });
+      if (!parsed.success) return res.status(400).json({ message: "Invalid insurance plan data", errors: parsed.error.flatten() });
+      const plan = await storage.createInsurancePlan(parsed.data);
       res.json(plan);
     } catch (err) {
       res.status(500).json({ message: "Failed to create insurance plan" });
@@ -1397,7 +1412,9 @@ export async function registerRoutes(
       }
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid plan ID" });
-      const plan = await storage.updateInsurancePlan(id, req.body);
+      const parsed = insertInsurancePlanSchema.partial().safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Invalid insurance plan data", errors: parsed.error.flatten() });
+      const plan = await storage.updateInsurancePlan(id, parsed.data);
       res.json(plan);
     } catch (err) {
       res.status(500).json({ message: "Failed to update insurance plan" });
