@@ -5,33 +5,159 @@ import { StatCard } from "@/components/StatCard";
 import { DashboardCharts } from "@/components/DashboardCharts";
 import { useIncidents } from "@/hooks/use-incidents";
 import { useInterventions } from "@/hooks/use-interventions";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
   Users, 
   AlertTriangle, 
   CheckCircle2, 
   TrendingUp,
   Clock,
-  ArrowRight
+  ArrowRight,
+  ListTodo,
+  AlertCircle,
+  Calendar,
+  ClipboardCheck,
+  Star,
+  Heart,
+  MessageSquare,
+  ChevronRight,
+  CircleDot
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Link } from "wouter";
-import { format } from "date-fns";
+import { format, formatDistanceToNow, isPast } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
+import { useToast } from "@/hooks/use-toast";
+
+const TASK_TYPE_CONFIG: Record<string, { label: string; icon: any; color: string }> = {
+  sel_followup: { label: "SEL Follow-Up", icon: Heart, color: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300" },
+  cico_checkin: { label: "CICO Check-In", icon: ClipboardCheck, color: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" },
+  pbis_points: { label: "PBIS Points", icon: Star, color: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300" },
+  sel_link_share: { label: "SEL Link Share", icon: MessageSquare, color: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" },
+  custom: { label: "Task", icon: ListTodo, color: "bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-300" },
+};
+
+function TaskCard({ task, showAssignee = false }: { task: any; showAssignee?: boolean }) {
+  const { toast } = useToast();
+  const config = TASK_TYPE_CONFIG[task.taskType] || TASK_TYPE_CONFIG.custom;
+  const Icon = config.icon;
+  const isOverdue = task.isOverdue;
+
+  const completeMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("PATCH", `/api/tasks/${task.id}`, { status: "completed" });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/tasks/my-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/tasks/site-tasks'] });
+      toast({ title: "Task completed" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to complete task. Please try again.", variant: "destructive" });
+    },
+  });
+
+  return (
+    <div
+      className={`flex items-start gap-3 p-3 rounded-lg border transition-colors ${
+        isOverdue
+          ? "border-destructive/50 bg-destructive/5"
+          : "border-border hover:bg-muted/50"
+      }`}
+      data-testid={`task-card-${task.id}`}
+    >
+      <div className={`p-2 rounded-md mt-0.5 ${config.color}`}>
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-sm font-medium truncate">{task.title}</p>
+            {task.student && (
+              <p className="text-xs text-muted-foreground">
+                {task.student.firstName} {task.student.lastName} (Grade {task.student.grade})
+              </p>
+            )}
+            {showAssignee && task.assignee && (
+              <p className="text-xs text-muted-foreground">
+                Assigned to: {task.assignee.firstName} {task.assignee.lastName}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {isOverdue && (
+              <Badge variant="destructive" className="text-xs no-default-hover-elevate no-default-active-elevate">
+                <AlertCircle className="h-3 w-3 mr-1" />
+                Overdue
+              </Badge>
+            )}
+            <Badge className={`text-xs no-default-hover-elevate no-default-active-elevate ${config.color}`}>
+              {config.label}
+            </Badge>
+          </div>
+        </div>
+        <div className="flex items-center justify-between mt-2 gap-2">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {task.dueDate && (
+              <span className={isOverdue ? "text-destructive font-medium" : ""}>
+                <Clock className="h-3 w-3 inline mr-1" />
+                {isPast(new Date(task.dueDate))
+                  ? `Overdue by ${formatDistanceToNow(new Date(task.dueDate))}`
+                  : `Due ${formatDistanceToNow(new Date(task.dueDate), { addSuffix: true })}`}
+              </span>
+            )}
+          </div>
+          {task.status !== 'completed' && task.status !== 'cancelled' && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => completeMutation.mutate()}
+              disabled={completeMutation.isPending}
+              data-testid={`button-complete-task-${task.id}`}
+            >
+              <CheckCircle2 className="h-3 w-3 mr-1" />
+              Done
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const { user } = useAuth();
   const { data: profile, isLoading: loadingProfile } = useProfile();
   
-  // Fetch data for quick stats (simplified for MVP - typically would be dedicated stats endpoint)
   const { data: recentIncidents } = useIncidents();
   const { data: interventions } = useInterventions();
 
-  if (loadingProfile) return <DashboardSkeleton />;
+  const { data: myTasks, isLoading: loadingTasks } = useQuery<any[]>({
+    queryKey: ['/api/tasks/my-tasks'],
+  });
 
   const isTeacher = profile?.role === 'teacher';
   const isOffice = profile?.role === 'office';
   const isDistrict = profile?.role === 'district_admin';
+  const isManager = isOffice || isDistrict;
+
+  const { data: siteTasks, isLoading: loadingSiteTasks } = useQuery<any[]>({
+    queryKey: ['/api/tasks/site-tasks'],
+    enabled: isManager,
+  });
+
+  if (loadingProfile) return <DashboardSkeleton />;
+
+  const openTasks = myTasks?.filter((t: any) => t.status === 'open' || t.status === 'in_progress') || [];
+  const overdueTasks = openTasks.filter((t: any) => t.isOverdue);
+  const upcomingTasks = openTasks.filter((t: any) => !t.isOverdue);
+
+  const siteOpenTasks = siteTasks?.filter((t: any) => t.status === 'open' || t.status === 'in_progress') || [];
+  const siteOverdueTasks = siteOpenTasks.filter((t: any) => t.isOverdue);
 
   return (
     <Layout>
@@ -39,7 +165,7 @@ export default function Dashboard() {
         {/* Welcome Section */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-display font-bold text-foreground">
+            <h1 className="text-3xl font-display font-bold text-foreground" data-testid="text-welcome">
               Welcome back, {user?.firstName}
             </h1>
             <p className="text-muted-foreground mt-1">
@@ -49,7 +175,7 @@ export default function Dashboard() {
           
           {(isTeacher || isOffice) && (
             <Link href="/incidents/new">
-              <Button className="shadow-lg shadow-primary/20 hover:shadow-xl hover:translate-y-[-2px] transition-all">
+              <Button className="shadow-lg shadow-primary/20">
                 <AlertTriangle className="mr-2 h-4 w-4" />
                 Report Incident
               </Button>
@@ -76,27 +202,107 @@ export default function Dashboard() {
             description="Currently in progress"
           />
           <StatCard 
-            title="Pending Review" 
-            value="4" 
-            icon={<Clock className="h-5 w-5" />}
-            description="Requires attention"
+            title="My Open Tasks" 
+            value={openTasks.length} 
+            icon={<ListTodo className="h-5 w-5" />}
+            description={overdueTasks.length > 0 ? `${overdueTasks.length} overdue` : "All on track"}
           />
-           <StatCard 
-            title="Safety Score" 
-            value="94%" 
-            icon={<TrendingUp className="h-5 w-5" />}
-            trend="+2.1%"
-            trendUp={true}
-            description="District benchmark"
+          <StatCard 
+            title={isManager ? "Site Overdue Tasks" : "Safety Score"}
+            value={isManager ? siteOverdueTasks.length : "94%"} 
+            icon={isManager ? <AlertCircle className="h-5 w-5" /> : <TrendingUp className="h-5 w-5" />}
+            description={isManager ? "Requires attention" : "District benchmark"}
           />
         </div>
+
+        {/* My Tasks Section */}
+        {openTasks.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+          >
+            <Card className="p-6">
+              <div className="flex justify-between items-center mb-4 gap-2">
+                <div className="flex items-center gap-2">
+                  <ListTodo className="h-5 w-5 text-primary" />
+                  <h3 className="font-display font-bold text-lg" data-testid="text-my-tasks-title">My Tasks</h3>
+                  {overdueTasks.length > 0 && (
+                    <Badge variant="destructive" className="text-xs no-default-hover-elevate no-default-active-elevate">
+                      {overdueTasks.length} overdue
+                    </Badge>
+                  )}
+                </div>
+                <span className="text-sm text-muted-foreground">{openTasks.length} task{openTasks.length !== 1 ? 's' : ''}</span>
+              </div>
+              <div className="space-y-2" data-testid="my-tasks-list">
+                {overdueTasks.map((task: any) => (
+                  <TaskCard key={task.id} task={task} />
+                ))}
+                {upcomingTasks.slice(0, 5).map((task: any) => (
+                  <TaskCard key={task.id} task={task} />
+                ))}
+                {upcomingTasks.length > 5 && (
+                  <p className="text-sm text-muted-foreground text-center pt-2">
+                    + {upcomingTasks.length - 5} more tasks
+                  </p>
+                )}
+              </div>
+            </Card>
+          </motion.div>
+        )}
+
+        {loadingTasks && (
+          <Skeleton className="h-48 w-full rounded-xl" />
+        )}
+
+        {/* Site Tasks for Managers */}
+        {isManager && siteOpenTasks.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+          >
+            <Card className="p-6">
+              <div className="flex justify-between items-center mb-4 gap-2">
+                <div className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-primary" />
+                  <h3 className="font-display font-bold text-lg" data-testid="text-site-tasks-title">Site Tasks</h3>
+                  {siteOverdueTasks.length > 0 && (
+                    <Badge variant="destructive" className="text-xs no-default-hover-elevate no-default-active-elevate">
+                      {siteOverdueTasks.length} overdue
+                    </Badge>
+                  )}
+                </div>
+                <span className="text-sm text-muted-foreground">{siteOpenTasks.length} task{siteOpenTasks.length !== 1 ? 's' : ''}</span>
+              </div>
+              <div className="space-y-2" data-testid="site-tasks-list">
+                {siteOverdueTasks.map((task: any) => (
+                  <TaskCard key={task.id} task={task} showAssignee />
+                ))}
+                {siteOpenTasks.filter((t: any) => !t.isOverdue).slice(0, 5).map((task: any) => (
+                  <TaskCard key={task.id} task={task} showAssignee />
+                ))}
+                {siteOpenTasks.filter((t: any) => !t.isOverdue).length > 5 && (
+                  <p className="text-sm text-muted-foreground text-center pt-2">
+                    + {siteOpenTasks.filter((t: any) => !t.isOverdue).length - 5} more tasks
+                  </p>
+                )}
+              </div>
+            </Card>
+          </motion.div>
+        )}
+
+        {isManager && loadingSiteTasks && (
+          <Skeleton className="h-48 w-full rounded-xl" />
+        )}
 
         {/* District Admin View - Analytics */}
         {isDistrict && (
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
+            transition={{ delay: 0.3 }}
             className="space-y-6"
           >
             <h2 className="text-xl font-bold font-display">District Analytics</h2>
@@ -108,10 +314,10 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Main Feed */}
           <div className="lg:col-span-2 bg-card rounded-xl border border-border shadow-sm p-6">
-            <div className="flex justify-between items-center mb-6">
+            <div className="flex justify-between items-center mb-6 gap-2">
               <h3 className="font-display font-bold text-lg">Recent Reports</h3>
               <Link href="/incidents">
-                <Button variant="ghost" size="sm" className="text-primary hover:text-primary/80">
+                <Button variant="ghost" size="sm" className="text-primary">
                   View All <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
@@ -122,21 +328,21 @@ export default function Dashboard() {
                 <div key={incident.id} className="flex items-start gap-4 p-4 rounded-lg hover:bg-muted/50 transition-colors border border-transparent hover:border-border">
                   <div className={`
                     p-2 rounded-full mt-1
-                    ${incident.type === 'behavioral' ? 'bg-orange-100 text-orange-600' : 
-                      incident.type === 'academic' ? 'bg-blue-100 text-blue-600' : 
-                      'bg-slate-100 text-slate-600'}
+                    ${incident.type === 'behavioral' ? 'bg-orange-100 text-orange-600 dark:bg-orange-900/40 dark:text-orange-400' : 
+                      incident.type === 'academic' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400' : 
+                      'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}
                   `}>
                     <AlertTriangle className="h-4 w-4" />
                   </div>
-                  <div className="flex-1">
-                    <div className="flex justify-between items-start">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex justify-between items-start gap-2">
                       <h4 className="font-medium text-sm">
                         {incident.student.firstName} {incident.student.lastName}
                         <span className="text-muted-foreground font-normal ml-2">
                           - {incident.type}
                         </span>
                       </h4>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-muted-foreground flex-shrink-0">
                         {incident.occurredAt && format(new Date(incident.occurredAt), "MMM d, h:mm a")}
                       </span>
                     </div>
@@ -156,14 +362,22 @@ export default function Dashboard() {
           <div className="bg-card rounded-xl border border-border shadow-sm p-6">
              <h3 className="font-display font-bold text-lg mb-6">Notifications</h3>
              <div className="space-y-4">
+                {overdueTasks.length > 0 && (
+                  <div className="bg-destructive/5 border border-destructive/20 rounded-lg p-4">
+                    <p className="text-sm font-medium text-destructive mb-1">Overdue Tasks</p>
+                    <p className="text-xs text-muted-foreground">You have {overdueTasks.length} overdue task{overdueTasks.length !== 1 ? 's' : ''} that need attention.</p>
+                  </div>
+                )}
                 <div className="bg-primary/5 border border-primary/10 rounded-lg p-4">
                   <p className="text-sm font-medium text-primary mb-1">System Update</p>
-                  <p className="text-xs text-muted-foreground">New intervention categories have been added for the 2025 school year.</p>
+                  <p className="text-xs text-muted-foreground">Universal task system is now active across all modules.</p>
                 </div>
-                <div className="bg-orange-50 border border-orange-100 rounded-lg p-4">
-                  <p className="text-sm font-medium text-orange-700 mb-1">Action Required</p>
-                  <p className="text-xs text-muted-foreground">3 incidents from last week are pending review.</p>
-                </div>
+                {isManager && siteOverdueTasks.length > 0 && (
+                  <div className="bg-orange-50 border border-orange-100 dark:bg-orange-900/20 dark:border-orange-800/30 rounded-lg p-4">
+                    <p className="text-sm font-medium text-orange-700 dark:text-orange-400 mb-1">Site Attention Needed</p>
+                    <p className="text-xs text-muted-foreground">{siteOverdueTasks.length} overdue task{siteOverdueTasks.length !== 1 ? 's' : ''} at your site.</p>
+                  </div>
+                )}
              </div>
           </div>
         </div>

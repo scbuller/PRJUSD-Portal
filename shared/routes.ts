@@ -14,6 +14,8 @@ import {
   insertRewardsCatalogSchema,
   insertRewardsRedemptionSchema,
   insertSelCheckinSchema,
+  insertSchoolCalendarSchema,
+  insertTaskSchema,
   insertAttendanceRecordSchema,
   insertAnnouncementSchema,
   insertEventSchema,
@@ -32,6 +34,8 @@ import {
   rewardsCatalog,
   rewardsRedemptions,
   selCheckins,
+  schoolCalendar,
+  tasks,
   attendanceRecords,
   announcements,
   events,
@@ -47,7 +51,10 @@ import {
   moodScaleEnum,
   attendanceStatusEnum,
   announcementPriorityEnum,
-  eventTypeEnum
+  eventTypeEnum,
+  calendarDayTypeEnum,
+  taskTypeEnum,
+  taskStatusEnum
 } from './schema';
 
 export const errorSchemas = {
@@ -624,6 +631,81 @@ export const api = {
       }),
       responses: {
         200: z.custom<typeof moduleConfig.$inferSelect>(),
+      },
+    },
+  },
+
+  // School Calendar
+  calendar: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/calendar' as const,
+      responses: {
+        200: z.array(z.custom<typeof schoolCalendar.$inferSelect>()),
+      },
+    },
+    upsert: {
+      method: 'POST' as const,
+      path: '/api/calendar' as const,
+      input: insertSchoolCalendarSchema,
+      responses: {
+        200: z.custom<typeof schoolCalendar.$inferSelect>(),
+      },
+    },
+    bulkUpsert: {
+      method: 'POST' as const,
+      path: '/api/calendar/bulk' as const,
+      input: z.object({
+        days: z.array(insertSchoolCalendarSchema),
+      }),
+      responses: {
+        200: z.array(z.custom<typeof schoolCalendar.$inferSelect>()),
+      },
+    },
+    checkSchoolDay: {
+      method: 'GET' as const,
+      path: '/api/calendar/check/:date' as const,
+      responses: {
+        200: z.object({ isSchoolDay: z.boolean() }),
+      },
+    },
+  },
+
+  // Universal Tasks
+  tasks: {
+    myTasks: {
+      method: 'GET' as const,
+      path: '/api/tasks/my-tasks' as const,
+      responses: {
+        200: z.array(z.custom<any>()),
+      },
+    },
+    siteTasks: {
+      method: 'GET' as const,
+      path: '/api/tasks/site-tasks' as const,
+      responses: {
+        200: z.array(z.custom<any>()),
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/tasks' as const,
+      input: insertTaskSchema.omit({ createdBy: true }),
+      responses: {
+        201: z.custom<typeof tasks.$inferSelect>(),
+      },
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/tasks/:id' as const,
+      input: z.object({
+        status: z.enum(['open', 'in_progress', 'completed', 'cancelled']).optional(),
+        notes: z.string().optional(),
+        priority: z.number().optional(),
+        dueDate: z.string().optional(),
+      }),
+      responses: {
+        200: z.custom<typeof tasks.$inferSelect>(),
       },
     },
   },

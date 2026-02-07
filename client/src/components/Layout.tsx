@@ -98,6 +98,8 @@ export function Layout({ children }: { children: ReactNode }) {
       <NavItem href="/announcements" icon={Megaphone} label="Announcements" />
       <NavItem href="/events" icon={CalendarDays} label="Events" />
 
+      <NavItem href="/calendar" icon={CalendarDays} label="School Calendar" />
+
       {(isOffice || isDistrict) && (
         <>
           <NavLabel label="Administration" />

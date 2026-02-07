@@ -22,6 +22,8 @@ PRJUSD Portal is a PBIS-aligned school safety and incident management platform d
 - **Positive Behaviors** (`/positive-behaviors`): PBIS positive behavior recognition with point awards and leaderboard
 - **CICO Tracking** (`/cico`): Check-In/Check-Out Tier 2 intervention plans with daily reports and goal tracking
 - **At-Risk Alerts** (`/alerts`): Automated student risk identification based on referral patterns
+- **School Calendar** (`/calendar`): Admin-managed school year calendar with day type classification (school day, PD day, holiday, vacation, minimum day) for task scheduling; monthly view with click-to-edit and bulk date range setting
+- **Universal Task System**: Cross-module task management integrated into Dashboard. Task types: SEL follow-up, CICO check-in, PBIS points, SEL link share, custom. Features: overdue prioritization, site-based manager view, automatic recurring task generation on school days, pluggable email reminder service (console logging by default)
 
 ## User Preferences
 
@@ -56,8 +58,13 @@ Preferred communication style: Simple, everyday language.
 - **Database**: PostgreSQL via `node-postgres` (pg) driver
 - **ORM**: Drizzle ORM with PostgreSQL dialect
 - **Schema Management**: `drizzle-kit push` for schema migrations (no migration files needed for dev)
-- **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title), `students`, `incidents`, `interventions`, `aeries_config`, `positive_behaviors`, `cico_plans`, `cico_daily_reports`, `hall_passes`, `no_contact_pairs`, `no_contact_alerts`, `rewards_catalog`, `rewards_redemptions`, `sel_checkins`, `sel_follow_up_tasks`, `attendance_records`, `announcements`, `events`, `event_checkins`
-- **Enums**: PostgreSQL enums for `user_role`, `incident_type`, `intervention_type`, `incident_location`, `incident_motivation`, `admin_action`, `time_of_day`, `pass_status`, `pass_destination`, `mood_scale`, `attendance_status`, `announcement_priority`, `event_type`, `consequence_status`, `pbis_expectation`, `cico_status`, `sel_task_status`
+- **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title/site), `students`, `incidents`, `interventions`, `aeries_config`, `positive_behaviors`, `cico_plans`, `cico_daily_reports`, `hall_passes`, `no_contact_pairs`, `no_contact_alerts`, `rewards_catalog`, `rewards_redemptions`, `sel_checkins`, `sel_follow_up_tasks`, `attendance_records`, `announcements`, `events`, `event_checkins`, `school_calendar`, `tasks`, `email_reminder_log`
+- **Enums**: PostgreSQL enums for `user_role`, `incident_type`, `intervention_type`, `incident_location`, `incident_motivation`, `admin_action`, `time_of_day`, `pass_status`, `pass_destination`, `mood_scale`, `attendance_status`, `announcement_priority`, `event_type`, `consequence_status`, `pbis_expectation`, `cico_status`, `sel_task_status`, `calendar_day_type`, `task_type`, `task_status`
+
+### Background Services
+- **Task Generator** (`server/taskGenerator.ts`): Auto-creates daily recurring tasks (CICO check-ins, SEL link shares, weekly PBIS reviews) on school days based on calendar configuration
+- **Email Reminder Service** (`server/emailReminder.ts`): Pluggable email provider interface with ConsoleEmailProvider default; sends day-before, day-of, and manager overdue digest reminders
+- **Scheduler** (`server/scheduler.ts`): 60-second interval check for timed job execution (task generation at 6 AM, morning reminders at 7 AM, overdue digest at 4 PM); started automatically on server boot
 
 ### Authentication & Authorization
 - **Auth Provider**: Replit Auth via OpenID Connect (OIDC)

@@ -902,6 +902,23 @@ export async function registerRoutes(
         status: 'open',
         createdBy: userId,
       });
+      try {
+        await storage.createTask({
+          taskType: 'sel_followup',
+          title: `SEL Follow-Up: ${reason.substring(0, 50)}`,
+          description: reason,
+          assignedTo,
+          studentId,
+          sourceId: task.id,
+          status: 'open',
+          priority: 1,
+          dueDate: dueDate ? new Date(dueDate) : null,
+          notes: notes || null,
+          createdBy: userId,
+        });
+      } catch (e) {
+        console.error("Failed to create universal task for SEL follow-up:", e);
+      }
       res.status(201).json(task);
     } catch (err) {
       console.error("Create SEL task error:", err);
@@ -916,6 +933,22 @@ export async function registerRoutes(
     if (notes !== undefined) updates.notes = notes;
     if (status === 'completed') updates.completedAt = new Date();
     const task = await storage.updateSelFollowUpTask(Number(req.params.id), updates);
+    try {
+      const universalTasks = await storage.getTasks({ taskType: 'sel_followup' });
+      const matching = universalTasks.find((t: any) => t.sourceId === Number(req.params.id));
+      if (matching) {
+        const universalUpdates: any = {};
+        if (status) universalUpdates.status = status;
+        if (notes !== undefined) universalUpdates.notes = notes;
+        if (status === 'completed') {
+          universalUpdates.completedAt = new Date();
+          universalUpdates.completedBy = req.user.claims.sub;
+        }
+        await storage.updateTask(matching.id, universalUpdates);
+      }
+    } catch (e) {
+      console.error("Failed to sync SEL task update to universal tasks:", e);
+    }
     res.json(task);
   });
 
@@ -1070,6 +1103,134 @@ export async function registerRoutes(
         updatedBy: userId,
       });
       res.json(result);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  // --- School Calendar ---
+  app.get(api.calendar.list.path, requireAuth, async (req: any, res) => {
+    const filters: any = {};
+    if (req.query.month) filters.month = req.query.month;
+    if (req.query.year) filters.year = req.query.year;
+    if (req.query.site) filters.site = req.query.site;
+    const days = await storage.getSchoolCalendar(filters);
+    res.json(days);
+  });
+
+  app.post(api.calendar.upsert.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+      return res.status(403).json({ message: "Only office staff and district admins can manage the calendar" });
+    }
+    try {
+      const input = api.calendar.upsert.input.parse(req.body);
+      const result = await storage.upsertSchoolCalendarDay({ ...input, createdBy: userId });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.post(api.calendar.bulkUpsert.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+      return res.status(403).json({ message: "Only office staff and district admins can manage the calendar" });
+    }
+    try {
+      const input = api.calendar.bulkUpsert.input.parse(req.body);
+      const daysWithCreator = input.days.map((d: any) => ({ ...d, createdBy: userId }));
+      const results = await storage.bulkUpsertSchoolCalendarDays(daysWithCreator);
+      res.json(results);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.get('/api/calendar/check/:date', requireAuth, async (req: any, res) => {
+    const isSchool = await storage.isSchoolDay(req.params.date);
+    res.json({ isSchoolDay: isSchool });
+  });
+
+  // --- Universal Tasks ---
+  app.get(api.tasks.myTasks.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const filters: any = { assignedTo: userId };
+    if (req.query.status) filters.status = req.query.status;
+    if (req.query.taskType) filters.taskType = req.query.taskType;
+    const myTasks = await storage.getTasks(filters);
+    const now = new Date();
+    const enriched = myTasks.map((t: any) => ({
+      ...t,
+      isOverdue: t.dueDate && new Date(t.dueDate) < now && t.status !== 'completed' && t.status !== 'cancelled',
+    }));
+    enriched.sort((a: any, b: any) => {
+      if (a.isOverdue && !b.isOverdue) return -1;
+      if (!a.isOverdue && b.isOverdue) return 1;
+      if (a.dueDate && b.dueDate) return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+      return (b.priority || 0) - (a.priority || 0);
+    });
+    res.json(enriched);
+  });
+
+  app.get(api.tasks.siteTasks.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (!profile || (profile.role !== 'office' && profile.role !== 'district_admin')) {
+      return res.status(403).json({ message: "Only managers can view site tasks" });
+    }
+    if (!profile.site) {
+      return res.json([]);
+    }
+    const filters: any = {};
+    if (req.query.status) filters.status = req.query.status;
+    const siteTasks = await storage.getTasksBySite(profile.site, filters);
+    const now = new Date();
+    const enriched = siteTasks.map((t: any) => ({
+      ...t,
+      isOverdue: t.dueDate && new Date(t.dueDate) < now && t.status !== 'completed' && t.status !== 'cancelled',
+    }));
+    enriched.sort((a: any, b: any) => {
+      if (a.isOverdue && !b.isOverdue) return -1;
+      if (!a.isOverdue && b.isOverdue) return 1;
+      if (a.dueDate && b.dueDate) return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+      return (b.priority || 0) - (a.priority || 0);
+    });
+    res.json(enriched);
+  });
+
+  app.post(api.tasks.create.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    try {
+      const input = api.tasks.create.input.parse(req.body);
+      const task = await storage.createTask({ ...input, createdBy: userId });
+      res.status(201).json(task);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.patch('/api/tasks/:id', requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    try {
+      const input = api.tasks.update.input.parse(req.body);
+      const updates: any = {};
+      if (input.status) updates.status = input.status;
+      if (input.notes !== undefined) updates.notes = input.notes;
+      if (input.priority !== undefined) updates.priority = input.priority;
+      if (input.dueDate) updates.dueDate = new Date(input.dueDate);
+      if (input.status === 'completed') {
+        updates.completedAt = new Date();
+        updates.completedBy = userId;
+      }
+      const task = await storage.updateTask(parseInt(req.params.id), updates);
+      res.json(task);
     } catch (err) {
       if (err instanceof z.ZodError) return res.status(400).json(err);
       throw err;

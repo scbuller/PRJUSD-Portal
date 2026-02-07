@@ -5,6 +5,7 @@ import {
   cicoPlans, cicoDailyReports,
   hallPasses, noContactPairs, noContactAlerts, rewardsCatalog, rewardsRedemptions,
   selCheckins, selFollowUpTasks, attendanceRecords, announcements, events, eventCheckins, moduleConfig,
+  schoolCalendar, tasks, emailReminderLog,
   getCalpadsFederalRaceCategory,
   type User, type UpsertUser, type Profile, type InsertProfile,
   type Student, type InsertStudent, type Incident, type InsertIncident,
@@ -19,12 +20,15 @@ import {
   type RewardsRedemption, type InsertRewardsRedemption,
   type SelCheckin, type InsertSelCheckin,
   type SelFollowUpTask, type InsertSelFollowUpTask,
+  type SchoolCalendarDay, type InsertSchoolCalendarDay,
+  type Task, type InsertTask, type TaskWithDetails,
   type AttendanceRecord, type InsertAttendanceRecord,
   type Announcement, type InsertAnnouncement,
   type Event, type InsertEvent,
   type EventCheckin, type InsertEventCheckin,
   type ModuleConfig, type InsertModuleConfig
 } from "@shared/schema";
+import { inArray } from "drizzle-orm";
 import { eq, desc, and, or, count, sql, gte, lte, sum } from "drizzle-orm";
 import { IAuthStorage } from "./replit_integrations/auth/storage";
 
@@ -193,6 +197,27 @@ export interface IStorage extends IAuthStorage {
   // Module Config
   getModuleConfigs(): Promise<ModuleConfig[]>;
   upsertModuleConfig(config: InsertModuleConfig): Promise<ModuleConfig>;
+
+  // School Calendar
+  getSchoolCalendar(filters?: { month?: string; year?: string; site?: string }): Promise<SchoolCalendarDay[]>;
+  getSchoolCalendarDay(date: string): Promise<SchoolCalendarDay | undefined>;
+  upsertSchoolCalendarDay(day: InsertSchoolCalendarDay): Promise<SchoolCalendarDay>;
+  bulkUpsertSchoolCalendarDays(days: InsertSchoolCalendarDay[]): Promise<SchoolCalendarDay[]>;
+  isSchoolDay(date: string): Promise<boolean>;
+
+  // Universal Tasks
+  getTasks(filters?: { assignedTo?: string; status?: string; taskType?: string; studentId?: number }): Promise<TaskWithDetails[]>;
+  getTasksBySite(site: string, filters?: { status?: string }): Promise<TaskWithDetails[]>;
+  getTask(id: number): Promise<TaskWithDetails | undefined>;
+  createTask(task: InsertTask): Promise<Task>;
+  updateTask(id: number, updates: Partial<Task>): Promise<Task>;
+  getOverdueTasks(): Promise<TaskWithDetails[]>;
+  getTasksDueSoon(daysBefore: number): Promise<TaskWithDetails[]>;
+  getProfilesBySite(site: string): Promise<(Profile & { user: User })[]>;
+
+  // Email Reminder Log
+  hasReminderBeenSent(taskId: number, reminderType: string): Promise<boolean>;
+  logReminderSent(taskId: number, reminderType: string, sentTo: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1320,6 +1345,7 @@ export class DatabaseStorage implements IStorage {
         userId: profiles.userId,
         role: profiles.role,
         title: profiles.title,
+        site: profiles.site,
         gender: profiles.gender,
         hispanicLatino: profiles.hispanicLatino,
         hispanicMissing: profiles.hispanicMissing,
@@ -1361,6 +1387,308 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return result;
+  }
+
+  // School Calendar
+  async getSchoolCalendar(filters?: { month?: string; year?: string; site?: string }): Promise<SchoolCalendarDay[]> {
+    const conditions: any[] = [];
+    if (filters?.site) conditions.push(or(eq(schoolCalendar.site, filters.site), sql`${schoolCalendar.site} IS NULL`));
+    if (filters?.year) {
+      conditions.push(gte(schoolCalendar.calendarDate, `${filters.year}-01-01`));
+      conditions.push(lte(schoolCalendar.calendarDate, `${filters.year}-12-31`));
+    }
+    if (filters?.month && filters?.year) {
+      const m = filters.month.padStart(2, '0');
+      const lastDay = new Date(parseInt(filters.year), parseInt(filters.month), 0).getDate();
+      conditions.push(gte(schoolCalendar.calendarDate, `${filters.year}-${m}-01`));
+      conditions.push(lte(schoolCalendar.calendarDate, `${filters.year}-${m}-${String(lastDay).padStart(2, '0')}`));
+    }
+    const query = db.select().from(schoolCalendar).orderBy(schoolCalendar.calendarDate);
+    if (conditions.length > 0) {
+      return await query.where(and(...conditions));
+    }
+    return await query;
+  }
+
+  async getSchoolCalendarDay(date: string): Promise<SchoolCalendarDay | undefined> {
+    const [day] = await db.select().from(schoolCalendar).where(eq(schoolCalendar.calendarDate, date));
+    return day;
+  }
+
+  async upsertSchoolCalendarDay(day: InsertSchoolCalendarDay): Promise<SchoolCalendarDay> {
+    const [result] = await db
+      .insert(schoolCalendar)
+      .values(day)
+      .onConflictDoUpdate({
+        target: schoolCalendar.calendarDate,
+        set: {
+          dayType: day.dayType,
+          description: day.description,
+          site: day.site,
+          createdBy: day.createdBy,
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  async bulkUpsertSchoolCalendarDays(days: InsertSchoolCalendarDay[]): Promise<SchoolCalendarDay[]> {
+    if (days.length === 0) return [];
+    const results: SchoolCalendarDay[] = [];
+    for (const day of days) {
+      results.push(await this.upsertSchoolCalendarDay(day));
+    }
+    return results;
+  }
+
+  async isSchoolDay(date: string): Promise<boolean> {
+    const day = await this.getSchoolCalendarDay(date);
+    if (!day) return true; // default: if not in calendar, assume school day on weekdays
+    return day.dayType === 'school_day' || day.dayType === 'minimum_day';
+  }
+
+  // Universal Tasks
+  async getTasks(filters?: { assignedTo?: string; status?: string; taskType?: string; studentId?: number }): Promise<TaskWithDetails[]> {
+    const conditions: any[] = [];
+    if (filters?.assignedTo) conditions.push(eq(tasks.assignedTo, filters.assignedTo));
+    if (filters?.status) conditions.push(eq(tasks.status, filters.status as any));
+    if (filters?.taskType) conditions.push(eq(tasks.taskType, filters.taskType as any));
+    if (filters?.studentId) conditions.push(eq(tasks.studentId, filters.studentId));
+
+    const query = db.select({
+      id: tasks.id,
+      taskType: tasks.taskType,
+      title: tasks.title,
+      description: tasks.description,
+      assignedTo: tasks.assignedTo,
+      studentId: tasks.studentId,
+      sourceId: tasks.sourceId,
+      status: tasks.status,
+      priority: tasks.priority,
+      dueDate: tasks.dueDate,
+      isRecurring: tasks.isRecurring,
+      recurringDays: tasks.recurringDays,
+      lastGeneratedDate: tasks.lastGeneratedDate,
+      notes: tasks.notes,
+      createdBy: tasks.createdBy,
+      completedAt: tasks.completedAt,
+      completedBy: tasks.completedBy,
+      createdAt: tasks.createdAt,
+      student: students,
+      assignee: {
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email,
+      },
+    })
+    .from(tasks)
+    .leftJoin(students, eq(tasks.studentId, students.id))
+    .leftJoin(users, eq(tasks.assignedTo, users.id))
+    .orderBy(desc(tasks.priority), tasks.dueDate);
+
+    if (conditions.length > 0) {
+      return await query.where(and(...conditions)) as TaskWithDetails[];
+    }
+    return await query as TaskWithDetails[];
+  }
+
+  async getTasksBySite(site: string, filters?: { status?: string }): Promise<TaskWithDetails[]> {
+    const siteProfiles = await db.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.site, site));
+    const siteUserIds = siteProfiles.map(p => p.userId);
+    if (siteUserIds.length === 0) return [];
+
+    const conditions: any[] = [inArray(tasks.assignedTo, siteUserIds)];
+    if (filters?.status) conditions.push(eq(tasks.status, filters.status as any));
+
+    return await db.select({
+      id: tasks.id,
+      taskType: tasks.taskType,
+      title: tasks.title,
+      description: tasks.description,
+      assignedTo: tasks.assignedTo,
+      studentId: tasks.studentId,
+      sourceId: tasks.sourceId,
+      status: tasks.status,
+      priority: tasks.priority,
+      dueDate: tasks.dueDate,
+      isRecurring: tasks.isRecurring,
+      recurringDays: tasks.recurringDays,
+      lastGeneratedDate: tasks.lastGeneratedDate,
+      notes: tasks.notes,
+      createdBy: tasks.createdBy,
+      completedAt: tasks.completedAt,
+      completedBy: tasks.completedBy,
+      createdAt: tasks.createdAt,
+      student: students,
+      assignee: {
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email,
+      },
+    })
+    .from(tasks)
+    .leftJoin(students, eq(tasks.studentId, students.id))
+    .leftJoin(users, eq(tasks.assignedTo, users.id))
+    .where(and(...conditions))
+    .orderBy(desc(tasks.priority), tasks.dueDate) as TaskWithDetails[];
+  }
+
+  async getTask(id: number): Promise<TaskWithDetails | undefined> {
+    const [result] = await db.select({
+      id: tasks.id,
+      taskType: tasks.taskType,
+      title: tasks.title,
+      description: tasks.description,
+      assignedTo: tasks.assignedTo,
+      studentId: tasks.studentId,
+      sourceId: tasks.sourceId,
+      status: tasks.status,
+      priority: tasks.priority,
+      dueDate: tasks.dueDate,
+      isRecurring: tasks.isRecurring,
+      recurringDays: tasks.recurringDays,
+      lastGeneratedDate: tasks.lastGeneratedDate,
+      notes: tasks.notes,
+      createdBy: tasks.createdBy,
+      completedAt: tasks.completedAt,
+      completedBy: tasks.completedBy,
+      createdAt: tasks.createdAt,
+      student: students,
+      assignee: {
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email,
+      },
+    })
+    .from(tasks)
+    .leftJoin(students, eq(tasks.studentId, students.id))
+    .leftJoin(users, eq(tasks.assignedTo, users.id))
+    .where(eq(tasks.id, id));
+    return result as TaskWithDetails | undefined;
+  }
+
+  async createTask(task: InsertTask): Promise<Task> {
+    const [created] = await db.insert(tasks).values(task).returning();
+    return created;
+  }
+
+  async updateTask(id: number, updates: Partial<Task>): Promise<Task> {
+    const [updated] = await db.update(tasks).set(updates).where(eq(tasks.id, id)).returning();
+    return updated;
+  }
+
+  async getOverdueTasks(): Promise<TaskWithDetails[]> {
+    const now = new Date();
+    return await db.select({
+      id: tasks.id,
+      taskType: tasks.taskType,
+      title: tasks.title,
+      description: tasks.description,
+      assignedTo: tasks.assignedTo,
+      studentId: tasks.studentId,
+      sourceId: tasks.sourceId,
+      status: tasks.status,
+      priority: tasks.priority,
+      dueDate: tasks.dueDate,
+      isRecurring: tasks.isRecurring,
+      recurringDays: tasks.recurringDays,
+      lastGeneratedDate: tasks.lastGeneratedDate,
+      notes: tasks.notes,
+      createdBy: tasks.createdBy,
+      completedAt: tasks.completedAt,
+      completedBy: tasks.completedBy,
+      createdAt: tasks.createdAt,
+      student: students,
+      assignee: {
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email,
+      },
+    })
+    .from(tasks)
+    .leftJoin(students, eq(tasks.studentId, students.id))
+    .leftJoin(users, eq(tasks.assignedTo, users.id))
+    .where(and(
+      lte(tasks.dueDate, now),
+      inArray(tasks.status, ['open', 'in_progress'] as any)
+    ))
+    .orderBy(tasks.dueDate) as TaskWithDetails[];
+  }
+
+  async getTasksDueSoon(daysBefore: number): Promise<TaskWithDetails[]> {
+    const now = new Date();
+    const target = new Date();
+    target.setDate(target.getDate() + daysBefore);
+    return await db.select({
+      id: tasks.id,
+      taskType: tasks.taskType,
+      title: tasks.title,
+      description: tasks.description,
+      assignedTo: tasks.assignedTo,
+      studentId: tasks.studentId,
+      sourceId: tasks.sourceId,
+      status: tasks.status,
+      priority: tasks.priority,
+      dueDate: tasks.dueDate,
+      isRecurring: tasks.isRecurring,
+      recurringDays: tasks.recurringDays,
+      lastGeneratedDate: tasks.lastGeneratedDate,
+      notes: tasks.notes,
+      createdBy: tasks.createdBy,
+      completedAt: tasks.completedAt,
+      completedBy: tasks.completedBy,
+      createdAt: tasks.createdAt,
+      student: students,
+      assignee: {
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email,
+      },
+    })
+    .from(tasks)
+    .leftJoin(students, eq(tasks.studentId, students.id))
+    .leftJoin(users, eq(tasks.assignedTo, users.id))
+    .where(and(
+      gte(tasks.dueDate, now),
+      lte(tasks.dueDate, target),
+      inArray(tasks.status, ['open', 'in_progress'] as any)
+    ))
+    .orderBy(tasks.dueDate) as TaskWithDetails[];
+  }
+
+  async getProfilesBySite(site: string): Promise<(Profile & { user: User })[]> {
+    const results = await db.select({
+      id: profiles.id,
+      userId: profiles.userId,
+      role: profiles.role,
+      title: profiles.title,
+      site: profiles.site,
+      gender: profiles.gender,
+      hispanicLatino: profiles.hispanicLatino,
+      hispanicMissing: profiles.hispanicMissing,
+      raceCodes: profiles.raceCodes,
+      raceMissing: profiles.raceMissing,
+      user: users,
+    })
+    .from(profiles)
+    .innerJoin(users, eq(profiles.userId, users.id))
+    .where(eq(profiles.site, site));
+    return results as (Profile & { user: User })[];
+  }
+
+  // Email Reminder Log
+  async hasReminderBeenSent(taskId: number, reminderType: string): Promise<boolean> {
+    const [result] = await db.select({ id: emailReminderLog.id })
+      .from(emailReminderLog)
+      .where(and(
+        eq(emailReminderLog.taskId, taskId),
+        eq(emailReminderLog.reminderType, reminderType)
+      ));
+    return !!result;
+  }
+
+  async logReminderSent(taskId: number, reminderType: string, sentTo: string): Promise<void> {
+    await db.insert(emailReminderLog).values({ taskId, reminderType, sentTo });
   }
 }
 

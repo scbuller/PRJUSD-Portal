@@ -80,6 +80,13 @@ export const passDestinationEnum = pgEnum('pass_destination', [
 // SEL mood scale
 export const moodScaleEnum = pgEnum('mood_scale', ['great', 'good', 'okay', 'struggling', 'crisis']);
 
+// School calendar day types
+export const calendarDayTypeEnum = pgEnum('calendar_day_type', ['school_day', 'pd_day', 'holiday', 'vacation', 'minimum_day', 'other']);
+
+// Universal task types
+export const taskTypeEnum = pgEnum('task_type', ['sel_followup', 'cico_checkin', 'pbis_points', 'sel_link_share', 'custom']);
+export const taskStatusEnum = pgEnum('task_status', ['open', 'in_progress', 'completed', 'cancelled']);
+
 // Attendance status
 export const attendanceStatusEnum = pgEnum('attendance_status', ['present', 'absent', 'tardy', 'excused_absent', 'excused_tardy']);
 
@@ -95,6 +102,7 @@ export const profiles = pgTable("profiles", {
   userId: varchar("user_id").notNull().unique(),
   role: userRoleEnum("role").default('teacher').notNull(),
   title: text("title"),
+  site: text("site"),
   gender: genderEnum("gender").default('not_specified'),
   hispanicLatino: boolean("hispanic_latino").default(false),
   hispanicMissing: boolean("hispanic_missing").default(false),
@@ -309,6 +317,48 @@ export const selFollowUpTasks = pgTable("sel_follow_up_tasks", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// School Calendar
+export const schoolCalendar = pgTable("school_calendar", {
+  id: serial("id").primaryKey(),
+  calendarDate: date("calendar_date").notNull().unique(),
+  dayType: calendarDayTypeEnum("day_type").default('school_day').notNull(),
+  description: text("description"),
+  site: text("site"),
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Universal Tasks
+export const tasks = pgTable("tasks", {
+  id: serial("id").primaryKey(),
+  taskType: taskTypeEnum("task_type").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  assignedTo: varchar("assigned_to").notNull(),
+  studentId: integer("student_id").references(() => students.id),
+  sourceId: integer("source_id"),
+  status: taskStatusEnum("status").default('open').notNull(),
+  priority: integer("priority").default(0),
+  dueDate: timestamp("due_date"),
+  isRecurring: boolean("is_recurring").default(false),
+  recurringDays: text("recurring_days").array(),
+  lastGeneratedDate: date("last_generated_date"),
+  notes: text("notes"),
+  createdBy: varchar("created_by").notNull(),
+  completedAt: timestamp("completed_at"),
+  completedBy: varchar("completed_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Email reminder log (to prevent duplicate sends)
+export const emailReminderLog = pgTable("email_reminder_log", {
+  id: serial("id").primaryKey(),
+  taskId: integer("task_id").notNull().references(() => tasks.id),
+  reminderType: text("reminder_type").notNull(),
+  sentTo: varchar("sent_to").notNull(),
+  sentAt: timestamp("sent_at").defaultNow(),
+});
+
 // Attendance Records
 export const attendanceRecords = pgTable("attendance_records", {
   id: serial("id").primaryKey(),
@@ -424,6 +474,10 @@ export const selCheckinsRelations = relations(selCheckins, ({ one }) => ({
   student: one(students, { fields: [selCheckins.studentId], references: [students.id] }),
 }));
 
+export const tasksRelations = relations(tasks, ({ one }) => ({
+  student: one(students, { fields: [tasks.studentId], references: [students.id] }),
+}));
+
 export const attendanceRecordsRelations = relations(attendanceRecords, ({ one }) => ({
   student: one(students, { fields: [attendanceRecords.studentId], references: [students.id] }),
 }));
@@ -465,6 +519,8 @@ export const insertRewardsCatalogSchema = createInsertSchema(rewardsCatalog).omi
 export const insertRewardsRedemptionSchema = createInsertSchema(rewardsRedemptions).omit({ id: true, createdAt: true, redeemedBy: true, fulfilledAt: true });
 export const insertSelCheckinSchema = createInsertSchema(selCheckins).omit({ id: true, createdAt: true, followedUpBy: true, followUpNotes: true });
 export const insertSelFollowUpTaskSchema = createInsertSchema(selFollowUpTasks).omit({ id: true, createdAt: true, completedAt: true });
+export const insertSchoolCalendarSchema = createInsertSchema(schoolCalendar).omit({ id: true, createdAt: true });
+export const insertTaskSchema = createInsertSchema(tasks).omit({ id: true, createdAt: true, completedAt: true, completedBy: true });
 export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords).omit({ id: true, createdAt: true, recordedBy: true, aeriesSynced: true });
 export const insertAnnouncementSchema = createInsertSchema(announcements).omit({ id: true, createdAt: true, authorId: true });
 export const insertEventSchema = createInsertSchema(events).omit({ id: true, createdAt: true, createdBy: true });
@@ -501,6 +557,11 @@ export type SelCheckin = typeof selCheckins.$inferSelect;
 export type InsertSelCheckin = z.infer<typeof insertSelCheckinSchema>;
 export type SelFollowUpTask = typeof selFollowUpTasks.$inferSelect;
 export type InsertSelFollowUpTask = z.infer<typeof insertSelFollowUpTaskSchema>;
+export type SchoolCalendarDay = typeof schoolCalendar.$inferSelect;
+export type InsertSchoolCalendarDay = z.infer<typeof insertSchoolCalendarSchema>;
+export type Task = typeof tasks.$inferSelect;
+export type InsertTask = z.infer<typeof insertTaskSchema>;
+export type TaskWithDetails = Task & { student?: Student | null; assignee?: { firstName: string | null; lastName: string | null; email?: string | null } | null };
 export type AttendanceRecord = typeof attendanceRecords.$inferSelect;
 export type InsertAttendanceRecord = z.infer<typeof insertAttendanceRecordSchema>;
 export type Announcement = typeof announcements.$inferSelect;
