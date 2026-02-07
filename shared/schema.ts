@@ -9,7 +9,7 @@ export * from "./models/auth";
 import { users } from "./models/auth";
 
 // Enums
-export const userRoleEnum = pgEnum('user_role', ['teacher', 'office', 'district_admin']);
+export const userRoleEnum = pgEnum('user_role', ['teacher', 'site_leader', 'district_admin', 'student', 'site_clerical', 'site_security', 'site_sel']);
 export const incidentTypeEnum = pgEnum('incident_type', ['behavioral', 'attendance', 'academic', 'bullying', 'other']);
 export const interventionTypeEnum = pgEnum('intervention_type', ['counseling', 'parent_conference', 'detention', 'suspension', 'referral', 'other']);
 
@@ -519,7 +519,43 @@ export const moduleConfig = pgTable("module_config", {
   updatedBy: varchar("updated_by"),
 });
 
+// Role permissions - editable permission matrix
+export const rolePermissions = pgTable("role_permissions", {
+  id: serial("id").primaryKey(),
+  feature: text("feature").notNull(),
+  role: text("role").notNull(),
+  allowed: boolean("allowed").default(false).notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: varchar("updated_by"),
+});
+
+// Task due date change audit log
+export const taskDueDateChanges = pgTable("task_due_date_changes", {
+  id: serial("id").primaryKey(),
+  taskId: integer("task_id").notNull(),
+  oldDueDate: timestamp("old_due_date"),
+  newDueDate: timestamp("new_due_date"),
+  changedBy: varchar("changed_by").notNull(),
+  reason: text("reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Calendar upload history
+export const calendarUploads = pgTable("calendar_uploads", {
+  id: serial("id").primaryKey(),
+  academicYear: integer("academic_year").notNull(),
+  fileName: text("file_name").notNull(),
+  fileData: text("file_data").notNull(),
+  fileSize: integer("file_size").notNull(),
+  eventsCount: integer("events_count").default(0),
+  uploadedBy: varchar("uploaded_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Schemas
+export const insertRolePermissionSchema = createInsertSchema(rolePermissions).omit({ id: true, updatedAt: true });
+export const insertTaskDueDateChangeSchema = createInsertSchema(taskDueDateChanges).omit({ id: true, createdAt: true });
+export const insertCalendarUploadSchema = createInsertSchema(calendarUploads).omit({ id: true, createdAt: true });
 export const insertModuleConfigSchema = createInsertSchema(moduleConfig).omit({ id: true, updatedAt: true });
 export const insertAeriesConfigSchema = createInsertSchema(aeriesConfig).omit({ id: true, createdAt: true });
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
@@ -592,6 +628,13 @@ export type EventCheckin = typeof eventCheckins.$inferSelect;
 export type InsertEventCheckin = z.infer<typeof insertEventCheckinSchema>;
 export type ModuleConfig = typeof moduleConfig.$inferSelect;
 export type InsertModuleConfig = z.infer<typeof insertModuleConfigSchema>;
+export type RolePermission = typeof rolePermissions.$inferSelect;
+export type InsertRolePermission = z.infer<typeof insertRolePermissionSchema>;
+export type TaskDueDateChange = typeof taskDueDateChanges.$inferSelect;
+export type InsertTaskDueDateChange = z.infer<typeof insertTaskDueDateChangeSchema>;
+export type TaskDueDateChangeWithUser = TaskDueDateChange & { changedByUser?: { firstName: string | null; lastName: string | null } | null };
+export type CalendarUpload = typeof calendarUploads.$inferSelect;
+export type InsertCalendarUpload = z.infer<typeof insertCalendarUploadSchema>;
 
 // Custom Types for API
 export type IncidentWithStudent = Incident & { student: Student; reporter?: { firstName: string | null; lastName: string | null } };

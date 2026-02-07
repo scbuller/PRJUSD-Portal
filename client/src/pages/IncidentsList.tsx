@@ -68,7 +68,7 @@ export default function IncidentsList() {
   const { data: profile } = useProfile();
   const { toast } = useToast();
 
-  const canManageConsequences = profile?.role === 'office' || profile?.role === 'district_admin';
+  const canManageConsequences = profile?.role === 'site_leader' || profile?.role === 'district_admin';
 
   const updateConsequence = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: any }) => {

@@ -44,7 +44,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const { theme, toggleTheme } = useTheme();
 
   const isTeacher = profile?.role === 'teacher';
-  const isOffice = profile?.role === 'office';
+  const isOffice = profile?.role === 'site_leader';
   const isDistrict = profile?.role === 'district_admin';
   const isSettingsPath = location.startsWith('/settings');
 

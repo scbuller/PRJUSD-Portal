@@ -56,7 +56,7 @@ export default function Announcements() {
   const { toast } = useToast();
   const { data: profile } = useProfile();
 
-  const canCreate = profile?.role === "office" || profile?.role === "district_admin";
+  const canCreate = profile?.role === "site_leader" || profile?.role === "district_admin";
 
   const { data: announcements, isLoading } = useQuery<Announcement[]>({
     queryKey: ["/api/announcements"],

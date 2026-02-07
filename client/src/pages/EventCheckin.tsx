@@ -85,7 +85,7 @@ export default function EventCheckin() {
 
   const { toast } = useToast();
   const { data: profile } = useProfile();
-  const canCreate = profile?.role === "office" || profile?.role === "district_admin";
+  const canCreate = profile?.role === "site_leader" || profile?.role === "district_admin";
 
   const { data: events, isLoading: eventsLoading } = useQuery<Event[]>({
     queryKey: ["/api/events"],

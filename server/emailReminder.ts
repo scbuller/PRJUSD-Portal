@@ -65,7 +65,7 @@ export async function processEmailReminders(
   const overdueTasks = await storage.getOverdueTasks();
   const allProfiles = await storage.getAllProfiles();
   const managers = allProfiles.filter(
-    (p) => p.role === "office" || p.role === "district_admin"
+    (p) => p.role === "site_leader" || p.role === "district_admin"
   );
 
   let digestCount = 0;

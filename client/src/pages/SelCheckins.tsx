@@ -94,7 +94,7 @@ export default function SelCheckins() {
     queryKey: ["/api/staff"],
   });
 
-  const isStaff = profile?.role === "office" || profile?.role === "district_admin" || profile?.role === "teacher";
+  const isStaff = profile?.role === "site_leader" || profile?.role === "district_admin" || profile?.role === "teacher";
 
   const followUpMutation = useMutation({
     mutationFn: async ({ id, followUpNotes }: { id: number; followUpNotes: string }) => {

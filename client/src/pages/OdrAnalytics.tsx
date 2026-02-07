@@ -119,7 +119,7 @@ export default function OdrAnalytics() {
       if (!res.ok) return null;
       return res.json();
     },
-    enabled: profile?.role === 'district_admin' || profile?.role === 'office',
+    enabled: profile?.role === 'district_admin' || profile?.role === 'site_leader',
   });
 
   const { data: equityData, isLoading: loadingEquity } = useQuery({
@@ -141,7 +141,7 @@ export default function OdrAnalytics() {
       if (!res.ok) return null;
       return res.json();
     },
-    enabled: profile?.role === 'district_admin' || profile?.role === 'office',
+    enabled: profile?.role === 'district_admin' || profile?.role === 'site_leader',
   });
 
   function applyFilters() {
@@ -173,7 +173,7 @@ export default function OdrAnalytics() {
     );
   }
 
-  if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+  if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
     return (
       <Layout>
         <div className="flex items-center justify-center min-h-[60vh]">

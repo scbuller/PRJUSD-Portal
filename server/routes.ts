@@ -108,7 +108,7 @@ export async function registerRoutes(
   app.patch(api.incidents.updateConsequence.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+    if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
       return res.status(403).json({ message: "Forbidden" });
     }
     try {
@@ -160,7 +160,7 @@ export async function registerRoutes(
     const profile = await storage.getProfile(userId);
     
     // Only district admin or office should see full analytics?
-    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+    if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
        return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -172,7 +172,7 @@ export async function registerRoutes(
   app.get(api.odr.analytics.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+    if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -210,7 +210,7 @@ export async function registerRoutes(
   app.get('/api/export/odr/csv', requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+    if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -322,7 +322,7 @@ export async function registerRoutes(
   app.get('/api/export/odr/pdf', requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+    if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -468,7 +468,7 @@ export async function registerRoutes(
   app.get(api.heatmap.data.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+    if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -576,7 +576,7 @@ export async function registerRoutes(
   app.get(api.alerts.atRisk.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+    if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
       return res.status(403).json({ message: "Forbidden" });
     }
     const alerts = await storage.getAtRiskStudents();
@@ -720,7 +720,7 @@ export async function registerRoutes(
   app.post(api.noContact.create.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+    if (profile?.role !== 'site_leader' && profile?.role !== 'district_admin') {
       return res.status(403).json({ message: "Insufficient permissions" });
     }
     try {
@@ -736,7 +736,7 @@ export async function registerRoutes(
   app.patch(api.noContact.deactivate.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+    if (profile?.role !== 'site_leader' && profile?.role !== 'district_admin') {
       return res.status(403).json({ message: "Insufficient permissions" });
     }
     const pair = await storage.deactivateNoContactPair(Number(req.params.id));
@@ -752,7 +752,7 @@ export async function registerRoutes(
   app.post(api.rewards.createItem.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+    if (profile?.role !== 'site_leader' && profile?.role !== 'district_admin') {
       return res.status(403).json({ message: "Insufficient permissions" });
     }
     try {
@@ -768,7 +768,7 @@ export async function registerRoutes(
   app.patch(api.rewards.updateItem.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+    if (profile?.role !== 'site_leader' && profile?.role !== 'district_admin') {
       return res.status(403).json({ message: "Insufficient permissions" });
     }
     const { name, description, pointCost, category, quantityAvailable, isActive } = req.body;
@@ -992,7 +992,7 @@ export async function registerRoutes(
   app.post(api.announcements.create.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+    if (profile?.role !== 'site_leader' && profile?.role !== 'district_admin') {
       return res.status(403).json({ message: "Insufficient permissions" });
     }
     try {
@@ -1008,7 +1008,7 @@ export async function registerRoutes(
   app.patch(api.announcements.update.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+    if (profile?.role !== 'site_leader' && profile?.role !== 'district_admin') {
       return res.status(403).json({ message: "Insufficient permissions" });
     }
     const announcement = await storage.updateAnnouncement(Number(req.params.id), req.body);
@@ -1024,7 +1024,7 @@ export async function registerRoutes(
   app.post(api.events.create.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+    if (profile?.role !== 'site_leader' && profile?.role !== 'district_admin') {
       return res.status(403).json({ message: "Insufficient permissions" });
     }
     try {
@@ -1059,7 +1059,7 @@ export async function registerRoutes(
   app.get(api.staff.list.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'office' && profile?.role !== 'district_admin') {
+    if (profile?.role !== 'site_leader' && profile?.role !== 'district_admin') {
       return res.status(403).json({ message: "Insufficient permissions" });
     }
     const allProfiles = await storage.getAllProfiles();
@@ -1126,7 +1126,7 @@ export async function registerRoutes(
   app.post(api.calendar.upsert.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+    if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
       return res.status(403).json({ message: "Only office staff and district admins can manage the calendar" });
     }
     try {
@@ -1142,7 +1142,7 @@ export async function registerRoutes(
   app.post(api.calendar.bulkUpsert.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+    if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
       return res.status(403).json({ message: "Only office staff and district admins can manage the calendar" });
     }
     try {
@@ -1199,7 +1199,7 @@ export async function registerRoutes(
   app.post('/api/calendar/upload/preview', requireAuth, upload.single('file'), async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+    if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
       return res.status(403).json({ message: "Only office staff and district admins can upload calendars" });
     }
     if (!req.file) {
@@ -1253,7 +1253,7 @@ export async function registerRoutes(
   app.post('/api/calendar/upload/confirm', requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+    if (profile?.role !== 'district_admin' && profile?.role !== 'site_leader') {
       return res.status(403).json({ message: "Only office staff and district admins can save calendar events" });
     }
     try {
@@ -1342,7 +1342,7 @@ export async function registerRoutes(
   app.get(api.tasks.siteTasks.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
     const profile = await storage.getProfile(userId);
-    if (!profile || (profile.role !== 'office' && profile.role !== 'district_admin')) {
+    if (!profile || (profile.role !== 'site_leader' && profile.role !== 'district_admin')) {
       return res.status(403).json({ message: "Only managers can view site tasks" });
     }
     if (!profile.site) {
@@ -1450,7 +1450,7 @@ export async function registerRoutes(
           filtered.push(note);
           continue;
         }
-        if (userRole === 'office' && userSite) {
+        if (userRole === 'site_leader' && userSite) {
           if (!authorProfileCache[note.authorId]) {
             authorProfileCache[note.authorId] = await storage.getProfile(note.authorId);
           }

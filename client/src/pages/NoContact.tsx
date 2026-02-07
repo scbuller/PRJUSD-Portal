@@ -61,7 +61,7 @@ export default function NoContact() {
   const { toast } = useToast();
   const { data: profile } = useProfile();
 
-  const canManage = profile?.role === "office" || profile?.role === "district_admin";
+  const canManage = profile?.role === "site_leader" || profile?.role === "district_admin";
 
   const { data: students } = useQuery<Student[]>({
     queryKey: ["/api/students"],

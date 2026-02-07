@@ -143,7 +143,7 @@ export default function SchoolCalendar() {
   const year = currentDate.getFullYear();
   const academicYear = getAcademicYear(currentDate);
 
-  const isAdmin = profile?.role === "office" || profile?.role === "district_admin";
+  const isAdmin = profile?.role === "site_leader" || profile?.role === "district_admin";
 
   const { data: calendarDays, isLoading } = useQuery<CalendarDay[]>({
     queryKey: ["/api/calendar", month, year],

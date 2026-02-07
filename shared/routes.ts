@@ -604,7 +604,7 @@ export const api = {
       method: 'PATCH' as const,
       path: '/api/staff/:userId/role' as const,
       input: z.object({
-        role: z.enum(['teacher', 'office', 'district_admin']),
+        role: z.enum(['teacher', 'site_leader', 'district_admin', 'student', 'site_clerical', 'site_security', 'site_sel']),
       }),
       responses: {
         200: z.custom<typeof profiles.$inferSelect>(),

@@ -118,7 +118,7 @@ export default function Tasks() {
   const [selectedTask, setSelectedTask] = useState<any>(null);
 
   const isTeacher = profile?.role === "teacher";
-  const isOffice = profile?.role === "office";
+  const isOffice = profile?.role === "site_leader";
   const isDistrict = profile?.role === "district_admin";
 
   const endpoint = isDistrict

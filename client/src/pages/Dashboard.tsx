@@ -121,7 +121,7 @@ export default function Dashboard() {
   });
 
   const isTeacher = profile?.role === 'teacher';
-  const isOffice = profile?.role === 'office';
+  const isOffice = profile?.role === 'site_leader';
   const isDistrict = profile?.role === 'district_admin';
   const isManager = isOffice || isDistrict;
 

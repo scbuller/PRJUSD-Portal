@@ -26,36 +26,36 @@ type StaffProfile = Profile & { user: User };
 
 const ROLE_LABELS: Record<string, string> = {
   teacher: "Teacher",
-  office: "Office Staff",
+  site_leader: "Site Leaders",
   district_admin: "District Admin",
 };
 
 const ROLE_DESCRIPTIONS: Record<string, string> = {
   teacher: "Can submit referrals, record positive behaviors, issue hall passes, and view their own data",
-  office: "Can manage all referrals, view analytics, manage campus features, and access student records",
+  site_leader: "Can manage all referrals, view analytics, manage campus features, and access student records",
   district_admin: "Full access to all features including settings, module deployment, equity reports, and Aeries SIS",
 };
 
 const PERMISSION_MATRIX = [
-  { feature: "Submit ODR Referrals", teacher: true, office: true, district_admin: true },
-  { feature: "View Own Referrals", teacher: true, office: true, district_admin: true },
-  { feature: "View All Referrals", teacher: false, office: true, district_admin: true },
-  { feature: "Manage Consequences", teacher: false, office: true, district_admin: true },
-  { feature: "Award PBIS Points", teacher: true, office: true, district_admin: true },
-  { feature: "Issue Hall Passes", teacher: true, office: true, district_admin: true },
-  { feature: "Manage Rewards Store", teacher: false, office: true, district_admin: true },
-  { feature: "SEL Check-Ins", teacher: true, office: true, district_admin: true },
-  { feature: "Record Attendance", teacher: true, office: true, district_admin: true },
-  { feature: "Create Announcements", teacher: false, office: true, district_admin: true },
-  { feature: "Manage Events", teacher: false, office: true, district_admin: true },
-  { feature: "View ODR Analytics", teacher: false, office: true, district_admin: true },
-  { feature: "View Equity Reports", teacher: false, office: false, district_admin: true },
-  { feature: "CICO Plans", teacher: false, office: true, district_admin: true },
-  { feature: "At-Risk Alerts", teacher: false, office: true, district_admin: true },
-  { feature: "Manage Students", teacher: false, office: true, district_admin: true },
-  { feature: "Manage Staff Roles", teacher: false, office: false, district_admin: true },
-  { feature: "Module Deployment", teacher: false, office: false, district_admin: true },
-  { feature: "Aeries SIS Integration", teacher: false, office: false, district_admin: true },
+  { feature: "Submit ODR Referrals", teacher: true, site_leader: true, district_admin: true },
+  { feature: "View Own Referrals", teacher: true, site_leader: true, district_admin: true },
+  { feature: "View All Referrals", teacher: false, site_leader: true, district_admin: true },
+  { feature: "Manage Consequences", teacher: false, site_leader: true, district_admin: true },
+  { feature: "Award PBIS Points", teacher: true, site_leader: true, district_admin: true },
+  { feature: "Issue Hall Passes", teacher: true, site_leader: true, district_admin: true },
+  { feature: "Manage Rewards Store", teacher: false, site_leader: true, district_admin: true },
+  { feature: "SEL Check-Ins", teacher: true, site_leader: true, district_admin: true },
+  { feature: "Record Attendance", teacher: true, site_leader: true, district_admin: true },
+  { feature: "Create Announcements", teacher: false, site_leader: true, district_admin: true },
+  { feature: "Manage Events", teacher: false, site_leader: true, district_admin: true },
+  { feature: "View ODR Analytics", teacher: false, site_leader: true, district_admin: true },
+  { feature: "View Equity Reports", teacher: false, site_leader: false, district_admin: true },
+  { feature: "CICO Plans", teacher: false, site_leader: true, district_admin: true },
+  { feature: "At-Risk Alerts", teacher: false, site_leader: true, district_admin: true },
+  { feature: "Manage Students", teacher: false, site_leader: true, district_admin: true },
+  { feature: "Manage Staff Roles", teacher: false, site_leader: false, district_admin: true },
+  { feature: "Module Deployment", teacher: false, site_leader: false, district_admin: true },
+  { feature: "Aeries SIS Integration", teacher: false, site_leader: false, district_admin: true },
 ];
 
 const DEFAULT_MODULES = [
@@ -76,7 +76,7 @@ export default function SettingsPage() {
   const [location, setLocation] = useLocation();
   const { data: profile, isLoading } = useProfile();
   const isDistrict = profile?.role === 'district_admin';
-  const isOffice = profile?.role === 'office';
+  const isOffice = profile?.role === 'site_leader';
 
   if (isLoading) {
     return (
@@ -246,7 +246,7 @@ function StaffSettingsContent() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="teacher">Teacher</SelectItem>
-                          <SelectItem value="office">Office Staff</SelectItem>
+                          <SelectItem value="site_leader">Site Leaders</SelectItem>
                           <SelectItem value="district_admin">District Admin</SelectItem>
                         </SelectContent>
                       </Select>
@@ -301,7 +301,7 @@ function RolesSettingsContent() {
                 <tr className="border-b">
                   <th className="text-left py-2 pr-4 font-medium">Feature</th>
                   <th className="text-center py-2 px-3 font-medium">Teacher</th>
-                  <th className="text-center py-2 px-3 font-medium">Office</th>
+                  <th className="text-center py-2 px-3 font-medium">Site Leader</th>
                   <th className="text-center py-2 px-3 font-medium">District Admin</th>
                 </tr>
               </thead>
@@ -317,7 +317,7 @@ function RolesSettingsContent() {
                       )}
                     </td>
                     <td className="text-center py-2 px-3">
-                      {row.office ? (
+                      {row.site_leader ? (
                         <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400 mx-auto" />
                       ) : (
                         <XCircle className="h-4 w-4 text-muted-foreground/40 mx-auto" />
@@ -374,7 +374,7 @@ function ModulesSettingsContent() {
       moduleName: mod.moduleName,
       description: mod.description,
       enabled,
-      visibleToRoles: ['teacher', 'office', 'district_admin'],
+      visibleToRoles: ['teacher', 'site_leader', 'district_admin'],
     });
   };
 
