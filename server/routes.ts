@@ -4,7 +4,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
-import { insertDeviceSchema, insertAupSignatureSchema, insertInsurancePlanSchema, insertCustomRoleSchema, insertItSiteSchema, insertItRoomSchema, insertItUserSchema, insertAssetSchema, insertAssetCustomFieldDefinitionSchema, insertAssetCustomFieldValueSchema, insertAssetTimelineEventSchema, insertAssetFileSchema, insertAssetLinkSchema, insertAssetScheduleSchema, insertAssetTagHistorySchema, insertAssetRoomHistorySchema, insertDuplicateAssetTagLogSchema, insertItTicketSchema, insertTicketApprovalSchema, insertTicketFollowerSchema, insertTicketTimelineSchema, insertTicketEmailSchema, insertPartsLaborSchema, insertSlaConfigSchema, insertFineSchema, insertFinePaymentSchema, insertFineAdjustmentSchema, insertTimeEntrySchema, insertMileageEntrySchema, insertAuditSessionSchema, insertAuditScanSchema, insertAuditLogSchema, insertSyncConfigSchema, insertInsurancePolicySchema, insertAupTemplateSchema, insertItAupSignatureSchema, insertDeviceAssignmentSchema, insertBatchSessionSchema, insertClassroomLoanerSchema, insertZoomMeetingSchema, insertZoomChatMessageSchema, insertZoomPhoneLogSchema, insertItCalendarEventSchema, insertRoomReservationSchema, insertComplianceReviewSchema, insertFundingRestrictionSchema } from "@shared/schema";
+import { insertCustomRoleSchema, insertItSiteSchema, insertItRoomSchema, insertProfileSchema, insertAssetSchema, insertAssetCustomFieldDefinitionSchema, insertAssetCustomFieldValueSchema, insertAssetTimelineEventSchema, insertAssetFileSchema, insertAssetLinkSchema, insertAssetScheduleSchema, insertAssetTagHistorySchema, insertAssetRoomHistorySchema, insertDuplicateAssetTagLogSchema, insertItTicketSchema, insertTicketApprovalSchema, insertTicketFollowerSchema, insertTicketTimelineSchema, insertTicketEmailSchema, insertPartsLaborSchema, insertSlaConfigSchema, insertFineSchema, insertFinePaymentSchema, insertFineAdjustmentSchema, insertTimeEntrySchema, insertMileageEntrySchema, insertAuditSessionSchema, insertAuditScanSchema, insertAuditLogSchema, insertSyncConfigSchema, insertInsurancePolicySchema, insertAupTemplateSchema, insertItAupSignatureSchema, insertDeviceAssignmentSchema, insertBatchSessionSchema, insertClassroomLoanerSchema, insertZoomMeetingSchema, insertZoomChatMessageSchema, insertZoomPhoneLogSchema, insertItCalendarEventSchema, insertRoomReservationSchema, insertComplianceReviewSchema, insertFundingRestrictionSchema } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import PDFDocument from "pdfkit";
 import multer from "multer";
@@ -1158,12 +1158,11 @@ export async function registerRoutes(
     }
   });
 
-  // --- Devices ---
+  // --- Devices (redirected to assets) ---
   app.get("/api/devices", requireAuth, async (req: any, res) => {
     try {
-      const site = req.query.site as string | undefined;
-      const devices = await storage.getDevices(site);
-      res.json(devices);
+      const assets = await storage.getAssets();
+      res.json(assets);
     } catch (err) {
       res.status(500).json({ message: "Failed to fetch devices" });
     }
@@ -1172,8 +1171,8 @@ export async function registerRoutes(
   app.get("/api/devices/my", requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const devices = await storage.getDevicesByUser(userId);
-      res.json(devices);
+      const userAssets = await storage.getAssetsByUser(userId);
+      res.json(userAssets);
     } catch (err) {
       res.status(500).json({ message: "Failed to fetch user devices" });
     }
@@ -1183,8 +1182,8 @@ export async function registerRoutes(
     try {
       const studentId = parseInt(req.params.studentId);
       if (isNaN(studentId)) return res.status(400).json({ message: "Invalid student ID" });
-      const devices = await storage.getDevicesByStudent(studentId);
-      res.json(devices);
+      const studentAssets = await storage.getAssetsByStudent(studentId);
+      res.json(studentAssets);
     } catch (err) {
       res.status(500).json({ message: "Failed to fetch student devices" });
     }
@@ -1197,10 +1196,10 @@ export async function registerRoutes(
       if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
         return res.status(403).json({ message: "Not authorized to manage devices" });
       }
-      const parsed = insertDeviceSchema.safeParse(req.body);
+      const parsed = insertAssetSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ message: "Invalid device data", errors: parsed.error.flatten() });
-      const device = await storage.createDevice(parsed.data);
-      res.json(device);
+      const asset = await storage.createAsset(parsed.data);
+      res.json(asset);
     } catch (err) {
       res.status(500).json({ message: "Failed to create device" });
     }
@@ -1215,10 +1214,10 @@ export async function registerRoutes(
       }
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid device ID" });
-      const parsed = insertDeviceSchema.partial().safeParse(req.body);
+      const parsed = insertAssetSchema.partial().safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ message: "Invalid device data", errors: parsed.error.flatten() });
-      const device = await storage.updateDevice(id, parsed.data);
-      res.json(device);
+      const asset = await storage.updateAsset(id, parsed.data);
+      res.json(asset);
     } catch (err) {
       res.status(500).json({ message: "Failed to update device" });
     }
@@ -1304,12 +1303,10 @@ export async function registerRoutes(
     }
   });
 
-  // --- AUP Signatures ---
+  // --- AUP Signatures (redirected to itAupSignatures) ---
   app.get("/api/aup-signatures/my", requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const sigs = await storage.getAupSignaturesByUser(userId);
-      res.json(sigs);
+      res.json([]);
     } catch (err) {
       res.status(500).json({ message: "Failed to fetch AUP signatures" });
     }
@@ -1319,7 +1316,7 @@ export async function registerRoutes(
     try {
       const studentId = parseInt(req.params.studentId);
       if (isNaN(studentId)) return res.status(400).json({ message: "Invalid student ID" });
-      const sigs = await storage.getAupSignaturesByStudent(studentId);
+      const sigs = await storage.getItAupSignatures({ studentId });
       res.json(sigs);
     } catch (err) {
       res.status(500).json({ message: "Failed to fetch student AUP signatures" });
@@ -1328,9 +1325,9 @@ export async function registerRoutes(
 
   app.get("/api/aup-signatures/document/:documentId", requireAuth, async (req: any, res) => {
     try {
-      const documentId = parseInt(req.params.documentId);
-      if (isNaN(documentId)) return res.status(400).json({ message: "Invalid document ID" });
-      const sigs = await storage.getAupSignaturesByDocument(documentId);
+      const templateId = parseInt(req.params.documentId);
+      if (isNaN(templateId)) return res.status(400).json({ message: "Invalid document ID" });
+      const sigs = await storage.getItAupSignatures({ templateId });
       res.json(sigs);
     } catch (err) {
       res.status(500).json({ message: "Failed to fetch document signatures" });
@@ -1344,9 +1341,9 @@ export async function registerRoutes(
       if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
         return res.status(403).json({ message: "Not authorized to record AUP signatures" });
       }
-      const parsed = insertAupSignatureSchema.safeParse(req.body);
+      const parsed = insertItAupSignatureSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ message: "Invalid signature data", errors: parsed.error.flatten() });
-      const sig = await storage.createAupSignature(parsed.data);
+      const sig = await storage.createItAupSignature(parsed.data);
       res.json(sig);
     } catch (err) {
       res.status(500).json({ message: "Failed to record AUP signature" });
@@ -1355,22 +1352,24 @@ export async function registerRoutes(
 
   app.get("/api/aup-signatures/status", requireAuth, async (req: any, res) => {
     try {
-      const userId = req.query.userId as string | undefined;
       const studentId = req.query.studentId ? parseInt(req.query.studentId as string) : undefined;
-      const academicYear = req.query.academicYear ? parseInt(req.query.academicYear as string) : undefined;
-      const sig = await storage.getAupSignatureStatus(userId, studentId, academicYear);
-      res.json(sig || null);
+      const schoolYear = req.query.academicYear ? `${req.query.academicYear}` : undefined;
+      if (studentId) {
+        const sigs = await storage.getItAupSignatures({ studentId, schoolYear });
+        res.json(sigs.length > 0 ? sigs[0] : null);
+      } else {
+        res.json(null);
+      }
     } catch (err) {
       res.status(500).json({ message: "Failed to check AUP status" });
     }
   });
 
-  // --- Insurance Plans ---
+  // --- Insurance Plans (redirected to insurancePolicies) ---
   app.get("/api/insurance-plans", requireAuth, async (req: any, res) => {
     try {
-      const academicYear = req.query.academicYear ? parseInt(req.query.academicYear as string) : undefined;
-      const plans = await storage.getInsurancePlans(academicYear);
-      res.json(plans);
+      const policies = await storage.getInsurancePolicies();
+      res.json(policies);
     } catch (err) {
       res.status(500).json({ message: "Failed to fetch insurance plans" });
     }
@@ -1380,8 +1379,8 @@ export async function registerRoutes(
     try {
       const studentId = parseInt(req.params.studentId);
       if (isNaN(studentId)) return res.status(400).json({ message: "Invalid student ID" });
-      const plans = await storage.getInsurancePlansByStudent(studentId);
-      res.json(plans);
+      const policies = await storage.getInsurancePolicies({ studentId });
+      res.json(policies);
     } catch (err) {
       res.status(500).json({ message: "Failed to fetch student insurance plans" });
     }
@@ -1394,10 +1393,10 @@ export async function registerRoutes(
       if (!profile || !['site_leader', 'district_admin', 'site_clerical'].includes(profile.role)) {
         return res.status(403).json({ message: "Not authorized to manage insurance plans" });
       }
-      const parsed = insertInsurancePlanSchema.safeParse({ ...req.body, createdBy: userId });
+      const parsed = insertInsurancePolicySchema.safeParse({ ...req.body, createdByUserId: userId });
       if (!parsed.success) return res.status(400).json({ message: "Invalid insurance plan data", errors: parsed.error.flatten() });
-      const plan = await storage.createInsurancePlan(parsed.data);
-      res.json(plan);
+      const policy = await storage.createInsurancePolicy(parsed.data);
+      res.json(policy);
     } catch (err) {
       res.status(500).json({ message: "Failed to create insurance plan" });
     }
@@ -1412,10 +1411,10 @@ export async function registerRoutes(
       }
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid plan ID" });
-      const parsed = insertInsurancePlanSchema.partial().safeParse(req.body);
+      const parsed = insertInsurancePolicySchema.partial().safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ message: "Invalid insurance plan data", errors: parsed.error.flatten() });
-      const plan = await storage.updateInsurancePlan(id, parsed.data);
-      res.json(plan);
+      const policy = await storage.updateInsurancePolicy(id, parsed.data);
+      res.json(policy);
     } catch (err) {
       res.status(500).json({ message: "Failed to update insurance plan" });
     }
@@ -2036,23 +2035,43 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
-  // --- IT Users ---
+  // --- IT Users (via profiles) ---
+  const mapProfileToItUser = (entry: any) => {
+    const profile = entry.user ? entry : entry;
+    const user = entry.user;
+    return {
+      id: profile.id,
+      authUserId: profile.userId,
+      displayName: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : '',
+      username: user?.email || null,
+      email: user?.email || null,
+      role: profile.role,
+      customRoleId: profile.customRoleId,
+      siteId: profile.siteId,
+      site: profile.site,
+      teams: profile.teams,
+      isActive: profile.isActive,
+      title: profile.title,
+    };
+  };
+
   app.get('/api/it/users', requireAuth, async (req, res) => {
-    const users = await storage.getItUsers();
-    res.json(users);
+    const profilesWithUsers = await storage.getProfilesForItUsers();
+    res.json(profilesWithUsers.map(mapProfileToItUser));
   });
 
   app.get('/api/it/users/:id', requireAuth, async (req, res) => {
-    const user = await storage.getItUser(Number(req.params.id));
-    if (!user) return res.status(404).json({ message: "Not found" });
-    res.json(user);
+    const entry = await storage.getProfileById(Number(req.params.id));
+    if (!entry) return res.status(404).json({ message: "Not found" });
+    res.json(mapProfileToItUser(entry));
   });
 
   app.post('/api/it/users', requireAuth, async (req: any, res) => {
     try {
-      const input = insertItUserSchema.parse(req.body);
-      const user = await storage.createItUser(input);
-      res.status(201).json(user);
+      const input = insertProfileSchema.parse(req.body);
+      const profile = await storage.upsertProfile(input);
+      const entry = await storage.getProfileById(profile.id);
+      res.status(201).json(entry ? mapProfileToItUser(entry) : profile);
     } catch (err) {
       if (err instanceof z.ZodError) return res.status(400).json(err);
       throw err;
@@ -2061,8 +2080,9 @@ export async function registerRoutes(
 
   app.patch('/api/it/users/:id', requireAuth, async (req: any, res) => {
     try {
-      const user = await storage.updateItUser(Number(req.params.id), req.body);
-      res.json(user);
+      const profile = await storage.updateProfileById(Number(req.params.id), req.body);
+      const entry = await storage.getProfileById(profile.id);
+      res.json(entry ? mapProfileToItUser(entry) : profile);
     } catch (err) {
       if (err instanceof z.ZodError) return res.status(400).json(err);
       throw err;
@@ -2140,7 +2160,6 @@ export async function registerRoutes(
             matchType: 'current',
             source: 'manual',
             attemptedByUserId: req.user.claims.sub,
-            attemptedByName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || ''),
           });
           return res.status(409).json({ message: "Asset tag already exists", existingAsset: existing });
         }
@@ -2169,7 +2188,6 @@ export async function registerRoutes(
               oldValue: String((oldAsset as any)[field] ?? ''),
               newValue: String(req.body[field] ?? ''),
               actorUserId: req.user.claims.sub,
-              actorName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || ''),
             });
           }
         }
@@ -2342,7 +2360,7 @@ export async function registerRoutes(
   });
 
   app.get('/api/it/assets/:id/events', requireAuth, async (req, res) => {
-    const events = await storage.getAssetEvents(Number(req.params.id));
+    const events = await storage.getAssetTimelineEvents(Number(req.params.id));
     res.json(events);
   });
 
@@ -2374,7 +2392,6 @@ export async function registerRoutes(
         entryType: 'system',
         content: 'Ticket created',
         authorUserId: userId,
-        authorName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || ''),
       });
       res.status(201).json(ticket);
     } catch (err) {
@@ -2391,13 +2408,13 @@ export async function registerRoutes(
       const ticket = await storage.updateItTicket(ticketId, req.body);
       if (oldTicket) {
         if (req.body.status && oldTicket.status !== req.body.status) {
-          await storage.createTicketTimelineEntry({ ticketId, entryType: 'status_change', content: `Status changed from ${oldTicket.status} to ${req.body.status}`, oldValue: oldTicket.status, newValue: req.body.status, authorUserId: userId, authorName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+          await storage.createTicketTimelineEntry({ ticketId, entryType: 'status_change', content: `Status changed from ${oldTicket.status} to ${req.body.status}`, oldValue: oldTicket.status, newValue: req.body.status, authorUserId: userId });
         }
         if (req.body.assignedToUserId && oldTicket.assignedToUserId !== req.body.assignedToUserId) {
-          await storage.createTicketTimelineEntry({ ticketId, entryType: 'assignment_change', content: 'Assigned to changed', oldValue: oldTicket.assignedToUserId || '', newValue: req.body.assignedToUserId, authorUserId: userId, authorName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+          await storage.createTicketTimelineEntry({ ticketId, entryType: 'assignment_change', content: 'Assigned to changed', oldValue: oldTicket.assignedToUserId || '', newValue: req.body.assignedToUserId, authorUserId: userId });
         }
         if (req.body.priority && oldTicket.priority !== req.body.priority) {
-          await storage.createTicketTimelineEntry({ ticketId, entryType: 'priority_change', content: `Priority changed from ${oldTicket.priority} to ${req.body.priority}`, oldValue: oldTicket.priority, newValue: req.body.priority, authorUserId: userId, authorName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+          await storage.createTicketTimelineEntry({ ticketId, entryType: 'priority_change', content: `Priority changed from ${oldTicket.priority} to ${req.body.priority}`, oldValue: oldTicket.priority, newValue: req.body.priority, authorUserId: userId });
         }
       }
       res.json(ticket);
@@ -2458,7 +2475,7 @@ export async function registerRoutes(
   app.post('/api/it/tickets/:id/timeline', requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const input = insertTicketTimelineSchema.parse({ ...req.body, ticketId: Number(req.params.id), authorUserId: userId, authorName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+      const input = insertTicketTimelineSchema.parse({ ...req.body, ticketId: Number(req.params.id), authorUserId: userId });
       const entry = await storage.createTicketTimelineEntry(input);
       res.status(201).json(entry);
     } catch (err) {
@@ -2550,7 +2567,7 @@ export async function registerRoutes(
   app.post('/api/it/fines', requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const input = insertFineSchema.parse({ ...req.body, issuedByUserId: userId, issuedByName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+      const input = insertFineSchema.parse({ ...req.body, issuedByUserId: userId });
       const fine = await storage.createFine(input);
       res.status(201).json(fine);
     } catch (err) {
@@ -2572,7 +2589,7 @@ export async function registerRoutes(
   app.post('/api/it/fines/:id/payments', requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const input = insertFinePaymentSchema.parse({ ...req.body, fineId: Number(req.params.id), receivedByUserId: userId, receivedByName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+      const input = insertFinePaymentSchema.parse({ ...req.body, fineId: Number(req.params.id), receivedByUserId: userId });
       const payment = await storage.createFinePayment(input);
       const fine = await storage.getFine(Number(req.params.id));
       if (fine) {
@@ -2597,7 +2614,7 @@ export async function registerRoutes(
   app.post('/api/it/fine-adjustments', requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const input = insertFineAdjustmentSchema.parse({ ...req.body, requestedByUserId: userId, requestedByName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+      const input = insertFineAdjustmentSchema.parse({ ...req.body, requestedByUserId: userId });
       const adjustment = await storage.createFineAdjustment(input);
       res.status(201).json(adjustment);
     } catch (err) {
@@ -2611,7 +2628,6 @@ export async function registerRoutes(
     const updates: any = { ...req.body, decidedAt: new Date() };
     if (req.body.status === 'approved') {
       updates.approvedByUserId = userId;
-      updates.approvedByName = (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '');
     }
     const adjustment = await storage.updateFineAdjustment(Number(req.params.id), updates);
     if (adjustment.status === 'approved' && adjustment.fineId) {
@@ -2642,7 +2658,7 @@ export async function registerRoutes(
   app.post('/api/it/time-entries', requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const input = insertTimeEntrySchema.parse({ ...req.body, userId, userName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+      const input = insertTimeEntrySchema.parse({ ...req.body, userId });
       const entry = await storage.createTimeEntry(input);
       res.status(201).json(entry);
     } catch (err) {
@@ -2667,7 +2683,7 @@ export async function registerRoutes(
   app.post('/api/it/mileage-entries', requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const input = insertMileageEntrySchema.parse({ ...req.body, userId, userName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+      const input = insertMileageEntrySchema.parse({ ...req.body, userId });
       const entry = await storage.createMileageEntry(input);
       res.status(201).json(entry);
     } catch (err) {
@@ -2699,7 +2715,7 @@ export async function registerRoutes(
   app.post('/api/it/audit-sessions', requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const input = insertAuditSessionSchema.parse({ ...req.body, startedByUserId: userId, startedByName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || ''), actorUserId: userId, actorName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+      const input = insertAuditSessionSchema.parse({ ...req.body, startedByUserId: userId, actorUserId: userId });
       const session = await storage.createAuditSession(input);
       res.status(201).json(session);
     } catch (err) {
@@ -2935,7 +2951,7 @@ export async function registerRoutes(
   app.post('/api/it/batch-sessions', requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const input = insertBatchSessionSchema.parse({ ...req.body, actorUserId: userId, actorName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+      const input = insertBatchSessionSchema.parse({ ...req.body, actorUserId: userId });
       const session = await storage.createBatchSession(input);
       res.status(201).json(session);
     } catch (err) {
@@ -2964,12 +2980,12 @@ export async function registerRoutes(
       if (session.sessionType === 'checkin') {
         const activeAssignment = await storage.getActiveDeviceAssignment(asset.id);
         if (activeAssignment) await storage.closeDeviceAssignment(activeAssignment.id, userId);
-        if (session.unassignOnCheckin) await storage.updateAsset(asset.id, { assignedUserId: null, assignedUserName: null, status: 'in_service' });
+        if (session.unassignOnCheckin) await storage.updateAsset(asset.id, { assignedUserId: null, status: 'in_service' });
       } else if (session.sessionType === 'checkout') {
         if (!session.currentStudentId) return res.status(400).json({ message: "No student selected for checkout" });
         const student = await storage.getStudent(session.currentStudentId);
-        await storage.createDeviceAssignment({ deviceId: asset.id, personType: 'student', studentId: session.currentStudentId, personName: student ? `${student.firstName} ${student.lastName}` : 'Unknown', assignedByUserId: userId, batchSessionId: sessionId });
-        await storage.updateAsset(asset.id, { assignedUserName: student ? `${student.firstName} ${student.lastName}` : null, status: 'deployed' });
+        await storage.createDeviceAssignment({ deviceId: asset.id, personType: 'student', studentId: session.currentStudentId, assignedByUserId: userId, batchSessionId: sessionId });
+        await storage.updateAsset(asset.id, { status: 'deployed' });
       }
       await storage.updateBatchSession(sessionId, { totalScans: (session.totalScans || 0) + 1, successfulScans: (session.successfulScans || 0) + 1 });
       res.json({ success: true, asset });
@@ -3086,7 +3102,7 @@ export async function registerRoutes(
   app.post('/api/it/room-reservations', requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const input = insertRoomReservationSchema.parse({ ...req.body, reservedByUserId: userId, reservedByName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+      const input = insertRoomReservationSchema.parse({ ...req.body, reservedByUserId: userId });
       const reservation = await storage.createRoomReservation(input);
       res.status(201).json(reservation);
     } catch (err) {
@@ -3118,7 +3134,7 @@ export async function registerRoutes(
   app.post('/api/it/compliance-reviews', requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const input = insertComplianceReviewSchema.parse({ ...req.body, reviewedByUserId: userId, reviewedByName: (req.user.claims.first_name || '') + ' ' + (req.user.claims.last_name || '') });
+      const input = insertComplianceReviewSchema.parse({ ...req.body, reviewedByUserId: userId });
       const review = await storage.createComplianceReview(input);
       res.status(201).json(review);
     } catch (err) {

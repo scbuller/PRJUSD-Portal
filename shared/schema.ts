@@ -111,6 +111,10 @@ export const profiles = pgTable("profiles", {
   hispanicMissing: boolean("hispanic_missing").default(false),
   raceCodes: text("race_codes").array(),
   raceMissing: boolean("race_missing").default(false),
+  siteId: integer("site_id").references(() => itSites.id),
+  teams: text("teams").array(),
+  customRoleId: integer("custom_role_id").references(() => customRoles.id),
+  isActive: boolean("is_active").default(true),
 });
 
 export const aeriesConfig = pgTable("aeries_config", {
@@ -555,27 +559,7 @@ export const calendarUploads = pgTable("calendar_uploads", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const deviceTypeEnum = pgEnum('device_type', ['chromebook', 'ipad', 'laptop', 'hotspot', 'calculator', 'other']);
-export const deviceStatusEnum = pgEnum('device_status', ['available', 'assigned', 'damaged', 'lost', 'retired']);
 export const aupTypeEnum = pgEnum('aup_type', ['student', 'staff']);
-export const aupSignatureStatusEnum = pgEnum('aup_signature_status', ['signed', 'pending', 'expired']);
-export const insuranceStatusEnum = pgEnum('insurance_status', ['active', 'expired', 'cancelled', 'pending']);
-
-export const devices = pgTable("devices", {
-  id: serial("id").primaryKey(),
-  deviceName: text("device_name").notNull(),
-  deviceType: deviceTypeEnum("device_type").notNull(),
-  serialNumber: text("serial_number"),
-  assetTag: text("asset_tag"),
-  status: deviceStatusEnum("status").default("available").notNull(),
-  assignedToUserId: varchar("assigned_to_user_id"),
-  assignedToStudentId: integer("assigned_to_student_id"),
-  checkoutDate: timestamp("checkout_date"),
-  returnDate: timestamp("return_date"),
-  notes: text("notes"),
-  site: text("site"),
-  createdAt: timestamp("created_at").defaultNow(),
-});
 
 export const aupDocuments = pgTable("aup_documents", {
   id: serial("id").primaryKey(),
@@ -586,32 +570,6 @@ export const aupDocuments = pgTable("aup_documents", {
   fileData: text("file_data").notNull(),
   fileSize: integer("file_size").notNull(),
   uploadedBy: varchar("uploaded_by").notNull(),
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const aupSignatures = pgTable("aup_signatures", {
-  id: serial("id").primaryKey(),
-  aupDocumentId: integer("aup_document_id").notNull(),
-  userId: varchar("user_id"),
-  studentId: integer("student_id"),
-  signerType: aupTypeEnum("signer_type").notNull(),
-  academicYear: integer("academic_year").notNull(),
-  signedAt: timestamp("signed_at").defaultNow(),
-  signedByName: text("signed_by_name"),
-  status: aupSignatureStatusEnum("status").default("signed").notNull(),
-});
-
-export const insurancePlans = pgTable("insurance_plans", {
-  id: serial("id").primaryKey(),
-  studentId: integer("student_id").notNull(),
-  academicYear: integer("academic_year").notNull(),
-  planType: text("plan_type").notNull(),
-  provider: text("provider"),
-  status: insuranceStatusEnum("status").default("active").notNull(),
-  coverageStart: date("coverage_start"),
-  coverageEnd: date("coverage_end"),
-  policyNumber: text("policy_number"),
-  createdBy: varchar("created_by"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -663,20 +621,6 @@ export const itRooms = pgTable("it_rooms", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const itUsers = pgTable("it_users", {
-  id: serial("id").primaryKey(),
-  authUserId: varchar("auth_user_id"),
-  displayName: text("display_name").notNull(),
-  username: text("username"),
-  email: text("email"),
-  role: text("role").default('teacher'),
-  roleId: integer("role_id").references(() => customRoles.id),
-  siteId: integer("site_id").references(() => itSites.id),
-  teams: text("teams").array(),
-  isActive: boolean("is_active").default(true),
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
 export const assets = pgTable("assets", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
@@ -689,7 +633,6 @@ export const assets = pgTable("assets", {
   siteId: integer("site_id").references(() => itSites.id),
   currentRoomId: integer("current_room_id").references(() => itRooms.id),
   assignedUserId: varchar("assigned_user_id"),
-  assignedUserName: text("assigned_user_name"),
   purchaseDate: text("purchase_date"),
   purchasePrice: text("purchase_price"),
   poNumber: text("po_number"),
@@ -737,7 +680,6 @@ export const assetTimelineEvents = pgTable("asset_timeline_events", {
   oldValue: text("old_value"),
   newValue: text("new_value"),
   actorUserId: varchar("actor_user_id"),
-  actorName: text("actor_name"),
   relatedTicketId: integer("related_ticket_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -782,7 +724,6 @@ export const assetTagHistory = pgTable("asset_tag_history", {
   oldTag: text("old_tag").notNull(),
   newTag: text("new_tag").notNull(),
   changedByUserId: varchar("changed_by_user_id"),
-  changedByName: text("changed_by_name"),
   reason: text("reason"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -795,7 +736,6 @@ export const assetRoomHistory = pgTable("asset_room_history", {
   previousSiteId: integer("previous_site_id"),
   newSiteId: integer("new_site_id"),
   changedByUserId: varchar("changed_by_user_id"),
-  changedByName: text("changed_by_name"),
   reason: text("reason"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -808,17 +748,6 @@ export const duplicateAssetTagLogs = pgTable("duplicate_asset_tag_logs", {
   matchType: text("match_type").notNull(),
   source: text("source").default('manual'),
   attemptedByUserId: varchar("attempted_by_user_id"),
-  attemptedByName: text("attempted_by_name"),
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const assetEvents = pgTable("asset_events", {
-  id: serial("id").primaryKey(),
-  assetId: integer("asset_id").notNull().references(() => assets.id),
-  eventType: text("event_type").notNull(),
-  oldValue: text("old_value"),
-  newValue: text("new_value"),
-  createdByUserId: varchar("created_by_user_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -834,8 +763,6 @@ export const itTickets = pgTable("it_tickets", {
   siteId: integer("site_id").references(() => itSites.id),
   roomId: integer("room_id").references(() => itRooms.id),
   assetId: integer("asset_id").references(() => assets.id),
-  requestorName: text("requestor_name"),
-  requestorEmail: text("requestor_email"),
   createdByUserId: varchar("created_by_user_id"),
   assignedToUserId: varchar("assigned_to_user_id"),
   onBehalfOfUserId: varchar("on_behalf_of_user_id"),
@@ -857,7 +784,6 @@ export const ticketApprovals = pgTable("ticket_approvals", {
   id: serial("id").primaryKey(),
   ticketId: integer("ticket_id").notNull().references(() => itTickets.id),
   approverUserId: varchar("approver_user_id"),
-  approverName: text("approver_name"),
   status: text("status").default('pending'),
   notes: text("notes"),
   decidedAt: timestamp("decided_at"),
@@ -868,7 +794,6 @@ export const ticketFollowers = pgTable("ticket_followers", {
   id: serial("id").primaryKey(),
   ticketId: integer("ticket_id").notNull().references(() => itTickets.id),
   userId: varchar("user_id").notNull(),
-  userName: text("user_name"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -878,7 +803,6 @@ export const ticketTimeline = pgTable("ticket_timeline", {
   entryType: text("entry_type").notNull(),
   content: text("content"),
   authorUserId: varchar("author_user_id"),
-  authorName: text("author_name"),
   oldValue: text("old_value"),
   newValue: text("new_value"),
   isInternal: boolean("is_internal").default(false),
@@ -934,7 +858,6 @@ export const fines = pgTable("fines", {
   amountPaid: text("amount_paid").default('0'),
   status: text("status").default('open'),
   issuedByUserId: varchar("issued_by_user_id"),
-  issuedByName: text("issued_by_name"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -945,7 +868,6 @@ export const finePayments = pgTable("fine_payments", {
   paymentMethod: text("payment_method"),
   stripePaymentId: text("stripe_payment_id"),
   receivedByUserId: varchar("received_by_user_id"),
-  receivedByName: text("received_by_name"),
   notes: text("notes"),
   paidAt: timestamp("paid_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
@@ -959,9 +881,7 @@ export const fineAdjustments = pgTable("fine_adjustments", {
   reason: text("reason").notNull(),
   status: text("status").default('pending'),
   requestedByUserId: varchar("requested_by_user_id"),
-  requestedByName: text("requested_by_name"),
   approvedByUserId: varchar("approved_by_user_id"),
-  approvedByName: text("approved_by_name"),
   decidedAt: timestamp("decided_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -969,7 +889,6 @@ export const fineAdjustments = pgTable("fine_adjustments", {
 export const timeEntries = pgTable("time_entries", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull(),
-  userName: text("user_name"),
   date: text("date").notNull(),
   startTime: text("start_time").notNull(),
   endTime: text("end_time"),
@@ -987,12 +906,9 @@ export const timeEntries = pgTable("time_entries", {
 export const mileageEntries = pgTable("mileage_entries", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull(),
-  userName: text("user_name"),
   date: text("date").notNull(),
   fromSiteId: integer("from_site_id"),
   toSiteId: integer("to_site_id"),
-  fromSiteName: text("from_site_name"),
-  toSiteName: text("to_site_name"),
   miles: text("miles").notNull(),
   vehicleType: vehicleTypeEnum("vehicle_type").notNull(),
   purpose: text("purpose"),
@@ -1003,15 +919,11 @@ export const mileageEntries = pgTable("mileage_entries", {
 export const auditSessions = pgTable("audit_sessions", {
   id: serial("id").primaryKey(),
   siteId: integer("site_id").references(() => itSites.id),
-  siteName: text("site_name"),
   roomId: integer("room_id").references(() => itRooms.id),
-  roomName: text("room_name"),
   status: text("status").default('active'),
   auditMode: text("audit_mode").default('full'),
   startedByUserId: varchar("started_by_user_id"),
-  startedByName: text("started_by_name"),
   actorUserId: varchar("actor_user_id"),
-  actorName: text("actor_name"),
   baseLocationSiteId: integer("base_location_site_id"),
   totalScans: integer("total_scans").default(0),
   successfulScans: integer("successful_scans").default(0),
@@ -1042,9 +954,7 @@ export const auditLogs = pgTable("audit_logs", {
   entityType: text("entity_type"),
   entityId: text("entity_id"),
   performedById: varchar("performed_by_id"),
-  performedByName: text("performed_by_name"),
   emulatingUserId: varchar("emulating_user_id"),
-  emulatingUserName: text("emulating_user_name"),
   reason: text("reason"),
   changes: text("changes"),
   ipAddress: text("ip_address"),
@@ -1119,7 +1029,6 @@ export const deviceAssignments = pgTable("device_assignments", {
   personType: text("person_type").notNull(),
   studentId: integer("student_id").references(() => students.id),
   userId: varchar("user_id"),
-  personName: text("person_name"),
   assignedByUserId: varchar("assigned_by_user_id"),
   assignedAt: timestamp("assigned_at").defaultNow(),
   returnedAt: timestamp("returned_at"),
@@ -1137,9 +1046,7 @@ export const batchSessions = pgTable("batch_sessions", {
   sessionType: text("session_type").notNull(),
   status: text("status").default('active'),
   siteId: integer("site_id").references(() => itSites.id),
-  siteName: text("site_name"),
   actorUserId: varchar("actor_user_id"),
-  actorName: text("actor_name"),
   baseLocationSiteId: integer("base_location_site_id"),
   unassignOnCheckin: boolean("unassign_on_checkin").default(true),
   currentStudentId: integer("current_student_id"),
@@ -1156,9 +1063,7 @@ export const classroomLoaners = pgTable("classroom_loaners", {
   id: serial("id").primaryKey(),
   assetId: integer("asset_id").references(() => assets.id),
   teacherUserId: varchar("teacher_user_id"),
-  teacherName: text("teacher_name"),
   studentId: integer("student_id").references(() => students.id),
-  studentName: text("student_name"),
   siteId: integer("site_id").references(() => itSites.id),
   reason: text("reason"),
   status: text("status").default('checked_out'),
@@ -1175,7 +1080,6 @@ export const zoomMeetings = pgTable("zoom_meetings", {
   startTime: timestamp("start_time"),
   duration: integer("duration"),
   hostUserId: varchar("host_user_id"),
-  hostName: text("host_name"),
   joinUrl: text("join_url"),
   status: text("status").default('scheduled'),
   recordingUrl: text("recording_url"),
@@ -1186,7 +1090,6 @@ export const zoomChatMessages = pgTable("zoom_chat_messages", {
   id: serial("id").primaryKey(),
   channelName: text("channel_name"),
   senderUserId: varchar("sender_user_id"),
-  senderName: text("sender_name"),
   message: text("message").notNull(),
   sentAt: timestamp("sent_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
@@ -1195,7 +1098,6 @@ export const zoomChatMessages = pgTable("zoom_chat_messages", {
 export const zoomPhoneLogs = pgTable("zoom_phone_logs", {
   id: serial("id").primaryKey(),
   callerUserId: varchar("caller_user_id"),
-  callerName: text("caller_name"),
   callerNumber: text("caller_number"),
   calleeNumber: text("callee_number"),
   direction: text("direction"),
@@ -1229,7 +1131,6 @@ export const roomReservations = pgTable("room_reservations", {
   startTime: timestamp("start_time").notNull(),
   endTime: timestamp("end_time").notNull(),
   reservedByUserId: varchar("reserved_by_user_id"),
-  reservedByName: text("reserved_by_name"),
   status: text("status").default('confirmed'),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -1243,7 +1144,6 @@ export const complianceReviews = pgTable("compliance_reviews", {
   findings: text("findings"),
   remediation: text("remediation"),
   reviewedByUserId: varchar("reviewed_by_user_id"),
-  reviewedByName: text("reviewed_by_name"),
   reviewedAt: timestamp("reviewed_at"),
   nextReviewDate: timestamp("next_review_date"),
   createdAt: timestamp("created_at").defaultNow(),
@@ -1263,14 +1163,14 @@ export const fundingRestrictions = pgTable("funding_restrictions", {
 
 export const userSupervisors = pgTable("user_supervisors", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull().references(() => itUsers.id),
-  supervisorId: integer("supervisor_id").notNull().references(() => itUsers.id),
+  userId: integer("user_id").notNull().references(() => profiles.id),
+  supervisorId: integer("supervisor_id").notNull().references(() => profiles.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const userSites = pgTable("user_sites", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull().references(() => itUsers.id),
+  userId: integer("user_id").notNull().references(() => profiles.id),
   siteId: integer("site_id").notNull().references(() => itSites.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -1278,7 +1178,7 @@ export const userSites = pgTable("user_sites", {
 export const studentTeachers = pgTable("student_teachers", {
   id: serial("id").primaryKey(),
   studentId: integer("student_id").notNull().references(() => students.id),
-  teacherUserId: integer("teacher_user_id").notNull().references(() => itUsers.id),
+  teacherUserId: integer("teacher_user_id").notNull().references(() => profiles.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -1308,16 +1208,12 @@ export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords
 export const insertAnnouncementSchema = createInsertSchema(announcements).omit({ id: true, createdAt: true, authorId: true });
 export const insertEventSchema = createInsertSchema(events).omit({ id: true, createdAt: true, createdBy: true });
 export const insertEventCheckinSchema = createInsertSchema(eventCheckins).omit({ id: true, checkedInAt: true, checkedInBy: true });
-export const insertDeviceSchema = createInsertSchema(devices).omit({ id: true, createdAt: true });
 export const insertAupDocumentSchema = createInsertSchema(aupDocuments).omit({ id: true, createdAt: true });
-export const insertAupSignatureSchema = createInsertSchema(aupSignatures).omit({ id: true, signedAt: true });
-export const insertInsurancePlanSchema = createInsertSchema(insurancePlans).omit({ id: true, createdAt: true });
 
 // IT Ops Hub Schemas
 export const insertCustomRoleSchema = createInsertSchema(customRoles).omit({ id: true, createdAt: true });
 export const insertItSiteSchema = createInsertSchema(itSites).omit({ id: true, createdAt: true });
 export const insertItRoomSchema = createInsertSchema(itRooms).omit({ id: true, createdAt: true });
-export const insertItUserSchema = createInsertSchema(itUsers).omit({ id: true, createdAt: true });
 export const insertAssetSchema = createInsertSchema(assets).omit({ id: true, createdAt: true });
 export const insertAssetCustomFieldDefinitionSchema = createInsertSchema(assetCustomFieldDefinitions).omit({ id: true, createdAt: true });
 export const insertAssetCustomFieldValueSchema = createInsertSchema(assetCustomFieldValues).omit({ id: true, createdAt: true, updatedAt: true });
@@ -1328,7 +1224,6 @@ export const insertAssetScheduleSchema = createInsertSchema(assetSchedules).omit
 export const insertAssetTagHistorySchema = createInsertSchema(assetTagHistory).omit({ id: true, createdAt: true });
 export const insertAssetRoomHistorySchema = createInsertSchema(assetRoomHistory).omit({ id: true, createdAt: true });
 export const insertDuplicateAssetTagLogSchema = createInsertSchema(duplicateAssetTagLogs).omit({ id: true, createdAt: true });
-export const insertAssetEventSchema = createInsertSchema(assetEvents).omit({ id: true, createdAt: true });
 export const insertItTicketSchema = createInsertSchema(itTickets).omit({ id: true, createdAt: true });
 export const insertTicketApprovalSchema = createInsertSchema(ticketApprovals).omit({ id: true, createdAt: true });
 export const insertTicketFollowerSchema = createInsertSchema(ticketFollowers).omit({ id: true, createdAt: true });
@@ -1418,14 +1313,8 @@ export type InsertTaskDueDateChange = z.infer<typeof insertTaskDueDateChangeSche
 export type TaskDueDateChangeWithUser = TaskDueDateChange & { changedByUser?: { firstName: string | null; lastName: string | null } | null };
 export type CalendarUpload = typeof calendarUploads.$inferSelect;
 export type InsertCalendarUpload = z.infer<typeof insertCalendarUploadSchema>;
-export type Device = typeof devices.$inferSelect;
-export type InsertDevice = z.infer<typeof insertDeviceSchema>;
 export type AupDocument = typeof aupDocuments.$inferSelect;
 export type InsertAupDocument = z.infer<typeof insertAupDocumentSchema>;
-export type AupSignature = typeof aupSignatures.$inferSelect;
-export type InsertAupSignature = z.infer<typeof insertAupSignatureSchema>;
-export type InsurancePlan = typeof insurancePlans.$inferSelect;
-export type InsertInsurancePlan = z.infer<typeof insertInsurancePlanSchema>;
 
 // IT Ops Hub Types
 export type CustomRole = typeof customRoles.$inferSelect;
@@ -1434,8 +1323,6 @@ export type ItSite = typeof itSites.$inferSelect;
 export type InsertItSite = z.infer<typeof insertItSiteSchema>;
 export type ItRoom = typeof itRooms.$inferSelect;
 export type InsertItRoom = z.infer<typeof insertItRoomSchema>;
-export type ItUser = typeof itUsers.$inferSelect;
-export type InsertItUser = z.infer<typeof insertItUserSchema>;
 export type Asset = typeof assets.$inferSelect;
 export type InsertAsset = z.infer<typeof insertAssetSchema>;
 export type AssetCustomFieldDefinition = typeof assetCustomFieldDefinitions.$inferSelect;
@@ -1456,8 +1343,6 @@ export type AssetRoomHistoryEntry = typeof assetRoomHistory.$inferSelect;
 export type InsertAssetRoomHistoryEntry = z.infer<typeof insertAssetRoomHistorySchema>;
 export type DuplicateAssetTagLog = typeof duplicateAssetTagLogs.$inferSelect;
 export type InsertDuplicateAssetTagLog = z.infer<typeof insertDuplicateAssetTagLogSchema>;
-export type AssetEvent = typeof assetEvents.$inferSelect;
-export type InsertAssetEvent = z.infer<typeof insertAssetEventSchema>;
 export type ItTicket = typeof itTickets.$inferSelect;
 export type InsertItTicket = z.infer<typeof insertItTicketSchema>;
 export type TicketApproval = typeof ticketApprovals.$inferSelect;
@@ -1536,10 +1421,7 @@ export type SelFollowUpTaskWithDetails = SelFollowUpTask & { student: Student; a
 export type AttendanceRecordWithStudent = AttendanceRecord & { student: Student };
 export type RewardsRedemptionWithDetails = RewardsRedemption & { student: Student; reward: RewardItem };
 export type EventWithCheckins = Event & { checkinCount?: number };
-export type DeviceWithAssignee = Device & { assignedUser?: { firstName: string | null; lastName: string | null } | null; assignedStudent?: Student | null };
 export type AupDocumentWithSignatureCount = AupDocument & { signatureCount?: number };
-export type AupSignatureWithDetails = AupSignature & { document?: AupDocument | null; signer?: { firstName: string | null; lastName: string | null } | null };
-export type InsurancePlanWithStudent = InsurancePlan & { student: Student };
 
 export const CALPADS_RACE_CODES: Record<string, string> = {
   '100': 'American Indian or Alaska Native',

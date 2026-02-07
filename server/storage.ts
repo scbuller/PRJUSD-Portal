@@ -31,15 +31,12 @@ import {
   type RolePermission, type InsertRolePermission,
   type TaskDueDateChange, type InsertTaskDueDateChange, type TaskDueDateChangeWithUser,
   type CalendarUpload, type InsertCalendarUpload,
-  devices, aupDocuments, aupSignatures, insurancePlans,
-  type Device, type InsertDevice, type DeviceWithAssignee,
+  aupDocuments,
   type AupDocument, type InsertAupDocument, type AupDocumentWithSignatureCount,
-  type AupSignature, type InsertAupSignature, type AupSignatureWithDetails,
-  type InsurancePlan, type InsertInsurancePlan, type InsurancePlanWithStudent,
-  customRoles, itSites, itRooms, itUsers, assets,
+  customRoles, itSites, itRooms, assets,
   assetCustomFieldDefinitions, assetCustomFieldValues, assetTimelineEvents,
   assetFiles, assetLinks, assetSchedules, assetTagHistory, assetRoomHistory,
-  duplicateAssetTagLogs, assetEvents, itTickets, ticketApprovals, ticketFollowers,
+  duplicateAssetTagLogs, itTickets, ticketApprovals, ticketFollowers,
   ticketTimeline, ticketEmails, partsLabor, slaConfigs, fines, finePayments,
   fineAdjustments, timeEntries, mileageEntries, auditSessions, auditScans,
   auditLogs, syncConfigs, insurancePolicies, aupTemplates, itAupSignatures,
@@ -49,7 +46,6 @@ import {
   type CustomRole, type InsertCustomRole,
   type ItSite, type InsertItSite,
   type ItRoom, type InsertItRoom,
-  type ItUser, type InsertItUser,
   type Asset, type InsertAsset,
   type AssetCustomFieldDefinition, type InsertAssetCustomFieldDefinition,
   type AssetCustomFieldValue, type InsertAssetCustomFieldValue,
@@ -60,7 +56,6 @@ import {
   type AssetTagHistoryEntry, type InsertAssetTagHistoryEntry,
   type AssetRoomHistoryEntry, type InsertAssetRoomHistoryEntry,
   type DuplicateAssetTagLog, type InsertDuplicateAssetTagLog,
-  type AssetEvent, type InsertAssetEvent,
   type ItTicket, type InsertItTicket,
   type TicketApproval, type InsertTicketApproval,
   type TicketFollower, type InsertTicketFollower,
@@ -95,7 +90,8 @@ import {
   type StudentTeacher, type InsertStudentTeacher
 } from "@shared/schema";
 import { inArray } from "drizzle-orm";
-import { eq, desc, and, or, count, sql, gte, lte, lt, gt, sum } from "drizzle-orm";
+import { eq, desc, and, or, count, sql, gte, lte, lt, gt, sum, getTableColumns } from "drizzle-orm";
+import { aliasedTable } from "drizzle-orm";
 import { IAuthStorage } from "./replit_integrations/auth/storage";
 
 export interface OdrFilters {
@@ -307,32 +303,11 @@ export interface IStorage extends IAuthStorage {
   createCalendarUpload(upload: InsertCalendarUpload): Promise<CalendarUpload>;
   getCalendarUpload(id: number): Promise<CalendarUpload | undefined>;
 
-  // Devices
-  getDevices(site?: string): Promise<DeviceWithAssignee[]>;
-  getDevice(id: number): Promise<Device | undefined>;
-  getDevicesByUser(userId: string): Promise<Device[]>;
-  getDevicesByStudent(studentId: number): Promise<Device[]>;
-  createDevice(device: InsertDevice): Promise<Device>;
-  updateDevice(id: number, updates: Partial<Device>): Promise<Device>;
-
   // AUP Documents
   getAupDocuments(academicYear?: number, aupType?: string): Promise<AupDocumentWithSignatureCount[]>;
   getAupDocument(id: number): Promise<AupDocument | undefined>;
   createAupDocument(doc: InsertAupDocument): Promise<AupDocument>;
   deleteAupDocument(id: number): Promise<void>;
-
-  // AUP Signatures
-  getAupSignaturesByUser(userId: string): Promise<AupSignatureWithDetails[]>;
-  getAupSignaturesByStudent(studentId: number): Promise<AupSignatureWithDetails[]>;
-  getAupSignaturesByDocument(documentId: number): Promise<AupSignatureWithDetails[]>;
-  createAupSignature(sig: InsertAupSignature): Promise<AupSignature>;
-  getAupSignatureStatus(userId?: string, studentId?: number, academicYear?: number): Promise<AupSignature | undefined>;
-
-  // Insurance Plans
-  getInsurancePlans(academicYear?: number): Promise<InsurancePlanWithStudent[]>;
-  getInsurancePlansByStudent(studentId: number): Promise<InsurancePlan[]>;
-  createInsurancePlan(plan: InsertInsurancePlan): Promise<InsurancePlan>;
-  updateInsurancePlan(id: number, updates: Partial<InsurancePlan>): Promise<InsurancePlan>;
 
   // === IT OPS HUB ===
 
@@ -356,15 +331,13 @@ export interface IStorage extends IAuthStorage {
   updateItRoom(id: number, updates: Partial<ItRoom>): Promise<ItRoom>;
   deleteItRoom(id: number): Promise<void>;
 
-  // IT Users
-  getItUsers(): Promise<ItUser[]>;
-  getItUser(id: number): Promise<ItUser | undefined>;
-  getItUserByAuthId(authUserId: string): Promise<ItUser | undefined>;
-  createItUser(user: InsertItUser): Promise<ItUser>;
-  updateItUser(id: number, updates: Partial<ItUser>): Promise<ItUser>;
+  // IT Users (via profiles)
+  getProfilesForItUsers(): Promise<(Profile & { user: User })[]>;
+  getProfileById(id: number): Promise<(Profile & { user: User }) | undefined>;
+  updateProfileById(id: number, updates: Partial<Profile>): Promise<Profile>;
 
   // Assets
-  getAssets(filters?: { siteId?: number; assetType?: string; status?: string }): Promise<Asset[]>;
+  getAssets(filters?: { siteId?: number; assetType?: string; status?: string; assignedUserId?: string }): Promise<Asset[]>;
   getAsset(id: number): Promise<Asset | undefined>;
   getAssetByTag(tag: string): Promise<Asset | undefined>;
   getAssetBySerialNumber(serial: string): Promise<Asset | undefined>;
@@ -372,6 +345,8 @@ export interface IStorage extends IAuthStorage {
   updateAsset(id: number, updates: Partial<Asset>): Promise<Asset>;
   getAssetsByRoom(roomId: number): Promise<Asset[]>;
   getChildAssets(parentAssetId: number): Promise<Asset[]>;
+  getAssetsByUser(userId: string): Promise<Asset[]>;
+  getAssetsByStudent(studentId: number): Promise<Asset[]>;
 
   // Asset Custom Fields
   getAssetCustomFieldDefinitions(assetType?: string): Promise<AssetCustomFieldDefinition[]>;
@@ -382,7 +357,7 @@ export interface IStorage extends IAuthStorage {
   upsertAssetCustomFieldValue(val: InsertAssetCustomFieldValue): Promise<AssetCustomFieldValue>;
 
   // Asset Timeline
-  getAssetTimelineEvents(assetId: number): Promise<AssetTimelineEvent[]>;
+  getAssetTimelineEvents(assetId: number): Promise<any[]>;
   createAssetTimelineEvent(event: InsertAssetTimelineEvent): Promise<AssetTimelineEvent>;
 
   // Asset Files
@@ -413,28 +388,24 @@ export interface IStorage extends IAuthStorage {
   getDuplicateAssetTagLogs(): Promise<DuplicateAssetTagLog[]>;
   createDuplicateAssetTagLog(log: InsertDuplicateAssetTagLog): Promise<DuplicateAssetTagLog>;
 
-  // Asset Events
-  getAssetEvents(assetId: number): Promise<AssetEvent[]>;
-  createAssetEvent(event: InsertAssetEvent): Promise<AssetEvent>;
-
   // IT Tickets
-  getItTickets(filters?: { status?: string; priority?: string; siteId?: number; assignedToUserId?: string; createdByUserId?: string }): Promise<ItTicket[]>;
+  getItTickets(filters?: { status?: string; priority?: string; siteId?: number; assignedToUserId?: string; createdByUserId?: string }): Promise<any[]>;
   getItTicket(id: number): Promise<ItTicket | undefined>;
   createItTicket(ticket: InsertItTicket): Promise<ItTicket>;
   updateItTicket(id: number, updates: Partial<ItTicket>): Promise<ItTicket>;
 
   // Ticket Approvals
-  getTicketApprovals(ticketId?: number): Promise<TicketApproval[]>;
+  getTicketApprovals(ticketId?: number): Promise<any[]>;
   createTicketApproval(approval: InsertTicketApproval): Promise<TicketApproval>;
   updateTicketApproval(id: number, updates: Partial<TicketApproval>): Promise<TicketApproval>;
 
   // Ticket Followers
-  getTicketFollowers(ticketId: number): Promise<TicketFollower[]>;
+  getTicketFollowers(ticketId: number): Promise<any[]>;
   createTicketFollower(follower: InsertTicketFollower): Promise<TicketFollower>;
   deleteTicketFollower(id: number): Promise<void>;
 
   // Ticket Timeline
-  getTicketTimeline(ticketId: number): Promise<TicketTimelineEntry[]>;
+  getTicketTimeline(ticketId: number): Promise<any[]>;
   createTicketTimelineEntry(entry: InsertTicketTimelineEntry): Promise<TicketTimelineEntry>;
 
   // Ticket Emails
@@ -453,32 +424,32 @@ export interface IStorage extends IAuthStorage {
   deleteSlaConfig(id: number): Promise<void>;
 
   // Fines
-  getFines(filters?: { studentId?: number; siteId?: number; status?: string }): Promise<Fine[]>;
+  getFines(filters?: { studentId?: number; siteId?: number; status?: string }): Promise<any[]>;
   getFine(id: number): Promise<Fine | undefined>;
   createFine(fine: InsertFine): Promise<Fine>;
   updateFine(id: number, updates: Partial<Fine>): Promise<Fine>;
 
   // Fine Payments
-  getFinePayments(fineId: number): Promise<FinePayment[]>;
+  getFinePayments(fineId: number): Promise<any[]>;
   createFinePayment(payment: InsertFinePayment): Promise<FinePayment>;
 
   // Fine Adjustments
-  getFineAdjustments(fineId?: number, status?: string): Promise<FineAdjustment[]>;
+  getFineAdjustments(fineId?: number, status?: string): Promise<any[]>;
   createFineAdjustment(adjustment: InsertFineAdjustment): Promise<FineAdjustment>;
   updateFineAdjustment(id: number, updates: Partial<FineAdjustment>): Promise<FineAdjustment>;
 
   // Time Entries
-  getTimeEntries(filters?: { userId?: string; date?: string }): Promise<TimeEntry[]>;
+  getTimeEntries(filters?: { userId?: string; date?: string }): Promise<any[]>;
   createTimeEntry(entry: InsertTimeEntry): Promise<TimeEntry>;
   deleteTimeEntry(id: number): Promise<void>;
 
   // Mileage Entries
-  getMileageEntries(filters?: { userId?: string; date?: string }): Promise<MileageEntry[]>;
+  getMileageEntries(filters?: { userId?: string; date?: string }): Promise<any[]>;
   createMileageEntry(entry: InsertMileageEntry): Promise<MileageEntry>;
   deleteMileageEntry(id: number): Promise<void>;
 
   // Audit Sessions
-  getAuditSessions(filters?: { siteId?: number; status?: string }): Promise<AuditSession[]>;
+  getAuditSessions(filters?: { siteId?: number; status?: string }): Promise<any[]>;
   getAuditSession(id: number): Promise<AuditSession | undefined>;
   createAuditSession(session: InsertAuditSession): Promise<AuditSession>;
   updateAuditSession(id: number, updates: Partial<AuditSession>): Promise<AuditSession>;
@@ -488,7 +459,7 @@ export interface IStorage extends IAuthStorage {
   createAuditScan(scan: InsertAuditScan): Promise<AuditScan>;
 
   // Audit Logs
-  getAuditLogs(filters?: { entityType?: string; performedById?: string }): Promise<AuditLog[]>;
+  getAuditLogs(filters?: { entityType?: string; performedById?: string }): Promise<any[]>;
   createAuditLog(log: InsertAuditLog): Promise<AuditLog>;
 
   // Sync Configs
@@ -510,7 +481,7 @@ export interface IStorage extends IAuthStorage {
   updateAupTemplate(id: number, updates: Partial<AupTemplate>): Promise<AupTemplate>;
 
   // IT AUP Signatures
-  getItAupSignatures(filters?: { studentId?: number; schoolYear?: string }): Promise<ItAupSignature[]>;
+  getItAupSignatures(filters?: { studentId?: number; schoolYear?: string; templateId?: number }): Promise<ItAupSignature[]>;
   createItAupSignature(sig: InsertItAupSignature): Promise<ItAupSignature>;
   updateItAupSignature(id: number, updates: Partial<ItAupSignature>): Promise<ItAupSignature>;
 
@@ -522,13 +493,13 @@ export interface IStorage extends IAuthStorage {
   closeDeviceAssignment(id: number, returnedByUserId: string): Promise<DeviceAssignment>;
 
   // Batch Sessions
-  getBatchSessions(): Promise<BatchSession[]>;
+  getBatchSessions(): Promise<any[]>;
   getBatchSession(id: number): Promise<BatchSession | undefined>;
   createBatchSession(session: InsertBatchSession): Promise<BatchSession>;
   updateBatchSession(id: number, updates: Partial<BatchSession>): Promise<BatchSession>;
 
   // Classroom Loaners
-  getClassroomLoaners(filters?: { teacherUserId?: string; siteId?: number; status?: string }): Promise<ClassroomLoaner[]>;
+  getClassroomLoaners(filters?: { teacherUserId?: string; siteId?: number; status?: string }): Promise<any[]>;
   createClassroomLoaner(loaner: InsertClassroomLoaner): Promise<ClassroomLoaner>;
   updateClassroomLoaner(id: number, updates: Partial<ClassroomLoaner>): Promise<ClassroomLoaner>;
 
@@ -549,12 +520,12 @@ export interface IStorage extends IAuthStorage {
   createItCalendarEvent(event: InsertItCalendarEvent): Promise<ItCalendarEvent>;
 
   // Room Reservations
-  getRoomReservations(filters?: { siteId?: number; roomId?: number }): Promise<RoomReservation[]>;
+  getRoomReservations(filters?: { siteId?: number; roomId?: number }): Promise<any[]>;
   createRoomReservation(reservation: InsertRoomReservation): Promise<RoomReservation>;
   deleteRoomReservation(id: number): Promise<void>;
 
   // Compliance Reviews
-  getComplianceReviews(filters?: { status?: string; assetId?: number }): Promise<ComplianceReview[]>;
+  getComplianceReviews(filters?: { status?: string; assetId?: number }): Promise<any[]>;
   getComplianceReview(id: number): Promise<ComplianceReview | undefined>;
   createComplianceReview(review: InsertComplianceReview): Promise<ComplianceReview>;
   updateComplianceReview(id: number, updates: Partial<ComplianceReview>): Promise<ComplianceReview>;
@@ -2250,51 +2221,6 @@ export class DatabaseStorage implements IStorage {
     return upload;
   }
 
-  // Devices
-  async getDevices(site?: string): Promise<DeviceWithAssignee[]> {
-    const allDevices = site 
-      ? await db.select().from(devices).where(eq(devices.site, site)).orderBy(desc(devices.createdAt))
-      : await db.select().from(devices).orderBy(desc(devices.createdAt));
-    
-    const result: DeviceWithAssignee[] = [];
-    for (const device of allDevices) {
-      let assignedUser = null;
-      let assignedStudent = null;
-      if (device.assignedToUserId) {
-        const user = await this.getUser(device.assignedToUserId);
-        if (user) assignedUser = { firstName: user.firstName, lastName: user.lastName };
-      }
-      if (device.assignedToStudentId) {
-        assignedStudent = await this.getStudent(device.assignedToStudentId) || null;
-      }
-      result.push({ ...device, assignedUser, assignedStudent });
-    }
-    return result;
-  }
-
-  async getDevice(id: number): Promise<Device | undefined> {
-    const [device] = await db.select().from(devices).where(eq(devices.id, id));
-    return device;
-  }
-
-  async getDevicesByUser(userId: string): Promise<Device[]> {
-    return await db.select().from(devices).where(eq(devices.assignedToUserId, userId));
-  }
-
-  async getDevicesByStudent(studentId: number): Promise<Device[]> {
-    return await db.select().from(devices).where(eq(devices.assignedToStudentId, studentId));
-  }
-
-  async createDevice(device: InsertDevice): Promise<Device> {
-    const [created] = await db.insert(devices).values(device).returning();
-    return created;
-  }
-
-  async updateDevice(id: number, updates: Partial<Device>): Promise<Device> {
-    const [updated] = await db.update(devices).set(updates).where(eq(devices.id, id)).returning();
-    return updated;
-  }
-
   // AUP Documents
   async getAupDocuments(academicYear?: number, aupType?: string): Promise<AupDocumentWithSignatureCount[]> {
     let docs: AupDocument[];
@@ -2310,12 +2236,7 @@ export class DatabaseStorage implements IStorage {
       docs = await db.select().from(aupDocuments).orderBy(desc(aupDocuments.createdAt));
     }
     
-    const result: AupDocumentWithSignatureCount[] = [];
-    for (const doc of docs) {
-      const sigs = await db.select().from(aupSignatures).where(eq(aupSignatures.aupDocumentId, doc.id));
-      result.push({ ...doc, signatureCount: sigs.length });
-    }
-    return result;
+    return docs.map(doc => ({ ...doc, signatureCount: 0 }));
   }
 
   async getAupDocument(id: number): Promise<AupDocument | undefined> {
@@ -2330,86 +2251,6 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAupDocument(id: number): Promise<void> {
     await db.delete(aupDocuments).where(eq(aupDocuments.id, id));
-  }
-
-  // AUP Signatures
-  async getAupSignaturesByUser(userId: string): Promise<AupSignatureWithDetails[]> {
-    const sigs = await db.select().from(aupSignatures).where(eq(aupSignatures.userId, userId)).orderBy(desc(aupSignatures.signedAt));
-    return this.enrichAupSignatures(sigs);
-  }
-
-  async getAupSignaturesByStudent(studentId: number): Promise<AupSignatureWithDetails[]> {
-    const sigs = await db.select().from(aupSignatures).where(eq(aupSignatures.studentId, studentId)).orderBy(desc(aupSignatures.signedAt));
-    return this.enrichAupSignatures(sigs);
-  }
-
-  async getAupSignaturesByDocument(documentId: number): Promise<AupSignatureWithDetails[]> {
-    const sigs = await db.select().from(aupSignatures).where(eq(aupSignatures.aupDocumentId, documentId)).orderBy(desc(aupSignatures.signedAt));
-    return this.enrichAupSignatures(sigs);
-  }
-
-  private async enrichAupSignatures(sigs: AupSignature[]): Promise<AupSignatureWithDetails[]> {
-    const result: AupSignatureWithDetails[] = [];
-    for (const sig of sigs) {
-      const [doc] = await db.select().from(aupDocuments).where(eq(aupDocuments.id, sig.aupDocumentId));
-      let signer = null;
-      if (sig.userId) {
-        const user = await this.getUser(sig.userId);
-        if (user) signer = { firstName: user.firstName, lastName: user.lastName };
-      } else if (sig.studentId) {
-        const student = await this.getStudent(sig.studentId);
-        if (student) signer = { firstName: student.firstName, lastName: student.lastName };
-      }
-      result.push({ ...sig, document: doc || null, signer });
-    }
-    return result;
-  }
-
-  async createAupSignature(sig: InsertAupSignature): Promise<AupSignature> {
-    const [created] = await db.insert(aupSignatures).values(sig).returning();
-    return created;
-  }
-
-  async getAupSignatureStatus(userId?: string, studentId?: number, academicYear?: number): Promise<AupSignature | undefined> {
-    if (userId && academicYear) {
-      const [sig] = await db.select().from(aupSignatures)
-        .where(and(eq(aupSignatures.userId, userId), eq(aupSignatures.academicYear, academicYear)));
-      return sig;
-    }
-    if (studentId && academicYear) {
-      const [sig] = await db.select().from(aupSignatures)
-        .where(and(eq(aupSignatures.studentId, studentId), eq(aupSignatures.academicYear, academicYear)));
-      return sig;
-    }
-    return undefined;
-  }
-
-  // Insurance Plans
-  async getInsurancePlans(academicYear?: number): Promise<InsurancePlanWithStudent[]> {
-    const plans = academicYear 
-      ? await db.select().from(insurancePlans).where(eq(insurancePlans.academicYear, academicYear)).orderBy(desc(insurancePlans.createdAt))
-      : await db.select().from(insurancePlans).orderBy(desc(insurancePlans.createdAt));
-    
-    const result: InsurancePlanWithStudent[] = [];
-    for (const plan of plans) {
-      const student = await this.getStudent(plan.studentId);
-      if (student) result.push({ ...plan, student });
-    }
-    return result;
-  }
-
-  async getInsurancePlansByStudent(studentId: number): Promise<InsurancePlan[]> {
-    return await db.select().from(insurancePlans).where(eq(insurancePlans.studentId, studentId)).orderBy(desc(insurancePlans.createdAt));
-  }
-
-  async createInsurancePlan(plan: InsertInsurancePlan): Promise<InsurancePlan> {
-    const [created] = await db.insert(insurancePlans).values(plan).returning();
-    return created;
-  }
-
-  async updateInsurancePlan(id: number, updates: Partial<InsurancePlan>): Promise<InsurancePlan> {
-    const [updated] = await db.update(insurancePlans).set(updates).where(eq(insurancePlans.id, id)).returning();
-    return updated;
   }
 
   // === IT OPS HUB ===
@@ -2485,37 +2326,40 @@ export class DatabaseStorage implements IStorage {
     await db.delete(itRooms).where(eq(itRooms.id, id));
   }
 
-  // IT Users
-  async getItUsers(): Promise<ItUser[]> {
-    return await db.select().from(itUsers).orderBy(itUsers.displayName);
+  // IT Users (via profiles)
+  async getProfilesForItUsers(): Promise<(Profile & { user: User })[]> {
+    const rows = await db.select({
+      profile: profiles,
+      user: users,
+    }).from(profiles)
+      .innerJoin(users, eq(profiles.userId, users.id))
+      .orderBy(users.lastName, users.firstName);
+    return rows.map(r => ({ ...r.profile, user: r.user }));
   }
 
-  async getItUser(id: number): Promise<ItUser | undefined> {
-    const [user] = await db.select().from(itUsers).where(eq(itUsers.id, id));
-    return user;
+  async getProfileById(id: number): Promise<(Profile & { user: User }) | undefined> {
+    const [row] = await db.select({
+      profile: profiles,
+      user: users,
+    }).from(profiles)
+      .innerJoin(users, eq(profiles.userId, users.id))
+      .where(eq(profiles.id, id));
+    if (!row) return undefined;
+    return { ...row.profile, user: row.user };
   }
 
-  async getItUserByAuthId(authUserId: string): Promise<ItUser | undefined> {
-    const [user] = await db.select().from(itUsers).where(eq(itUsers.authUserId, authUserId));
-    return user;
-  }
-
-  async createItUser(user: InsertItUser): Promise<ItUser> {
-    const [newUser] = await db.insert(itUsers).values(user).returning();
-    return newUser;
-  }
-
-  async updateItUser(id: number, updates: Partial<ItUser>): Promise<ItUser> {
-    const [updated] = await db.update(itUsers).set(updates).where(eq(itUsers.id, id)).returning();
+  async updateProfileById(id: number, updates: Partial<Profile>): Promise<Profile> {
+    const [updated] = await db.update(profiles).set(updates).where(eq(profiles.id, id)).returning();
     return updated;
   }
 
   // Assets
-  async getAssets(filters?: { siteId?: number; assetType?: string; status?: string }): Promise<Asset[]> {
+  async getAssets(filters?: { siteId?: number; assetType?: string; status?: string; assignedUserId?: string }): Promise<Asset[]> {
     const conditions = [];
     if (filters?.siteId) conditions.push(eq(assets.siteId, filters.siteId));
     if (filters?.assetType) conditions.push(eq(assets.assetType, filters.assetType));
     if (filters?.status) conditions.push(eq(assets.status, filters.status));
+    if (filters?.assignedUserId) conditions.push(eq(assets.assignedUserId, filters.assignedUserId));
     return await db.select().from(assets)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(assets.createdAt));
@@ -2552,6 +2396,26 @@ export class DatabaseStorage implements IStorage {
 
   async getChildAssets(parentAssetId: number): Promise<Asset[]> {
     return await db.select().from(assets).where(eq(assets.parentAssetId, parentAssetId));
+  }
+
+  async getAssetsByUser(userId: string): Promise<Asset[]> {
+    return await db.select().from(assets)
+      .where(eq(assets.assignedUserId, userId))
+      .orderBy(desc(assets.createdAt));
+  }
+
+  async getAssetsByStudent(studentId: number): Promise<Asset[]> {
+    const assignments = await db.select().from(deviceAssignments)
+      .where(and(
+        eq(deviceAssignments.studentId, studentId),
+        eq(deviceAssignments.isDeleted, false),
+        sql`${deviceAssignments.returnedAt} IS NULL`
+      ));
+    if (assignments.length === 0) return [];
+    const assetIds = assignments.map(a => a.deviceId);
+    return await db.select().from(assets)
+      .where(inArray(assets.id, assetIds))
+      .orderBy(desc(assets.createdAt));
   }
 
   // Asset Custom Fields
@@ -2593,8 +2457,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Asset Timeline
-  async getAssetTimelineEvents(assetId: number): Promise<AssetTimelineEvent[]> {
-    return await db.select().from(assetTimelineEvents)
+  async getAssetTimelineEvents(assetId: number): Promise<any[]> {
+    return await db.select({
+      ...getTableColumns(assetTimelineEvents),
+      actorName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('actor_name'),
+    }).from(assetTimelineEvents)
+      .leftJoin(users, eq(assetTimelineEvents.actorUserId, users.id))
       .where(eq(assetTimelineEvents.assetId, assetId))
       .orderBy(desc(assetTimelineEvents.createdAt));
   }
@@ -2691,27 +2559,20 @@ export class DatabaseStorage implements IStorage {
     return newLog;
   }
 
-  // Asset Events
-  async getAssetEvents(assetId: number): Promise<AssetEvent[]> {
-    return await db.select().from(assetEvents)
-      .where(eq(assetEvents.assetId, assetId))
-      .orderBy(desc(assetEvents.createdAt));
-  }
-
-  async createAssetEvent(event: InsertAssetEvent): Promise<AssetEvent> {
-    const [newEvent] = await db.insert(assetEvents).values(event).returning();
-    return newEvent;
-  }
-
   // IT Tickets
-  async getItTickets(filters?: { status?: string; priority?: string; siteId?: number; assignedToUserId?: string; createdByUserId?: string }): Promise<ItTicket[]> {
+  async getItTickets(filters?: { status?: string; priority?: string; siteId?: number; assignedToUserId?: string; createdByUserId?: string }): Promise<any[]> {
     const conditions = [];
     if (filters?.status) conditions.push(eq(itTickets.status, filters.status));
     if (filters?.priority) conditions.push(eq(itTickets.priority, filters.priority));
     if (filters?.siteId) conditions.push(eq(itTickets.siteId, filters.siteId));
     if (filters?.assignedToUserId) conditions.push(eq(itTickets.assignedToUserId, filters.assignedToUserId));
     if (filters?.createdByUserId) conditions.push(eq(itTickets.createdByUserId, filters.createdByUserId));
-    return await db.select().from(itTickets)
+    return await db.select({
+      ...getTableColumns(itTickets),
+      requestorName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('requestor_name'),
+      requestorEmail: sql<string>`${users.email}`.as('requestor_email'),
+    }).from(itTickets)
+      .leftJoin(users, eq(itTickets.createdByUserId, users.id))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(itTickets.createdAt));
   }
@@ -2732,11 +2593,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Ticket Approvals
-  async getTicketApprovals(ticketId?: number): Promise<TicketApproval[]> {
+  async getTicketApprovals(ticketId?: number): Promise<any[]> {
+    const query = db.select({
+      ...getTableColumns(ticketApprovals),
+      approverName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('approver_name'),
+    }).from(ticketApprovals)
+      .leftJoin(users, eq(ticketApprovals.approverUserId, users.id));
     if (ticketId) {
-      return await db.select().from(ticketApprovals).where(eq(ticketApprovals.ticketId, ticketId));
+      return await query.where(eq(ticketApprovals.ticketId, ticketId));
     }
-    return await db.select().from(ticketApprovals);
+    return await query;
   }
 
   async createTicketApproval(approval: InsertTicketApproval): Promise<TicketApproval> {
@@ -2750,8 +2616,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Ticket Followers
-  async getTicketFollowers(ticketId: number): Promise<TicketFollower[]> {
-    return await db.select().from(ticketFollowers).where(eq(ticketFollowers.ticketId, ticketId));
+  async getTicketFollowers(ticketId: number): Promise<any[]> {
+    return await db.select({
+      ...getTableColumns(ticketFollowers),
+      userName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('user_name'),
+    }).from(ticketFollowers)
+      .leftJoin(users, eq(ticketFollowers.userId, users.id))
+      .where(eq(ticketFollowers.ticketId, ticketId));
   }
 
   async createTicketFollower(follower: InsertTicketFollower): Promise<TicketFollower> {
@@ -2764,8 +2635,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Ticket Timeline
-  async getTicketTimeline(ticketId: number): Promise<TicketTimelineEntry[]> {
-    return await db.select().from(ticketTimeline)
+  async getTicketTimeline(ticketId: number): Promise<any[]> {
+    return await db.select({
+      ...getTableColumns(ticketTimeline),
+      authorName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('author_name'),
+    }).from(ticketTimeline)
+      .leftJoin(users, eq(ticketTimeline.authorUserId, users.id))
       .where(eq(ticketTimeline.ticketId, ticketId))
       .orderBy(desc(ticketTimeline.createdAt));
   }
@@ -2821,12 +2696,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Fines
-  async getFines(filters?: { studentId?: number; siteId?: number; status?: string }): Promise<Fine[]> {
+  async getFines(filters?: { studentId?: number; siteId?: number; status?: string }): Promise<any[]> {
     const conditions = [];
     if (filters?.studentId) conditions.push(eq(fines.studentId, filters.studentId));
     if (filters?.siteId) conditions.push(eq(fines.siteId, filters.siteId));
     if (filters?.status) conditions.push(eq(fines.status, filters.status));
-    return await db.select().from(fines)
+    return await db.select({
+      ...getTableColumns(fines),
+      issuedByName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('issued_by_name'),
+    }).from(fines)
+      .leftJoin(users, eq(fines.issuedByUserId, users.id))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(fines.createdAt));
   }
@@ -2847,8 +2726,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Fine Payments
-  async getFinePayments(fineId: number): Promise<FinePayment[]> {
-    return await db.select().from(finePayments).where(eq(finePayments.fineId, fineId)).orderBy(desc(finePayments.createdAt));
+  async getFinePayments(fineId: number): Promise<any[]> {
+    return await db.select({
+      ...getTableColumns(finePayments),
+      receivedByName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('received_by_name'),
+    }).from(finePayments)
+      .leftJoin(users, eq(finePayments.receivedByUserId, users.id))
+      .where(eq(finePayments.fineId, fineId))
+      .orderBy(desc(finePayments.createdAt));
   }
 
   async createFinePayment(payment: InsertFinePayment): Promise<FinePayment> {
@@ -2857,11 +2742,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Fine Adjustments
-  async getFineAdjustments(fineId?: number, status?: string): Promise<FineAdjustment[]> {
-    const conditions = [];
+  async getFineAdjustments(fineId?: number, status?: string): Promise<any[]> {
+    const requestedByUser = aliasedTable(users, 'requested_by_user');
+    const approvedByUser = aliasedTable(users, 'approved_by_user');
+    const conditions: any[] = [];
     if (fineId) conditions.push(eq(fineAdjustments.fineId, fineId));
     if (status) conditions.push(eq(fineAdjustments.status, status));
-    return await db.select().from(fineAdjustments)
+    return await db.select({
+      ...getTableColumns(fineAdjustments),
+      requestedByName: sql<string>`COALESCE(${requestedByUser.firstName} || ' ' || ${requestedByUser.lastName}, 'Unknown')`.as('requested_by_name'),
+      approvedByName: sql<string>`COALESCE(${approvedByUser.firstName} || ' ' || ${approvedByUser.lastName}, NULL)`.as('approved_by_name'),
+    }).from(fineAdjustments)
+      .leftJoin(requestedByUser, eq(fineAdjustments.requestedByUserId, requestedByUser.id))
+      .leftJoin(approvedByUser, eq(fineAdjustments.approvedByUserId, approvedByUser.id))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(fineAdjustments.createdAt));
   }
@@ -2877,11 +2770,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Time Entries
-  async getTimeEntries(filters?: { userId?: string; date?: string }): Promise<TimeEntry[]> {
+  async getTimeEntries(filters?: { userId?: string; date?: string }): Promise<any[]> {
     const conditions = [];
     if (filters?.userId) conditions.push(eq(timeEntries.userId, filters.userId));
     if (filters?.date) conditions.push(eq(timeEntries.date, filters.date));
-    return await db.select().from(timeEntries)
+    return await db.select({
+      ...getTableColumns(timeEntries),
+      userName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('user_name'),
+    }).from(timeEntries)
+      .leftJoin(users, eq(timeEntries.userId, users.id))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(timeEntries.createdAt));
   }
@@ -2896,11 +2793,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Mileage Entries
-  async getMileageEntries(filters?: { userId?: string; date?: string }): Promise<MileageEntry[]> {
+  async getMileageEntries(filters?: { userId?: string; date?: string }): Promise<any[]> {
+    const fromSites = aliasedTable(itSites, 'from_sites');
+    const toSites = aliasedTable(itSites, 'to_sites');
     const conditions = [];
     if (filters?.userId) conditions.push(eq(mileageEntries.userId, filters.userId));
     if (filters?.date) conditions.push(eq(mileageEntries.date, filters.date));
-    return await db.select().from(mileageEntries)
+    return await db.select({
+      ...getTableColumns(mileageEntries),
+      userName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('user_name'),
+      fromSiteName: sql<string>`${fromSites.name}`.as('from_site_name'),
+      toSiteName: sql<string>`${toSites.name}`.as('to_site_name'),
+    }).from(mileageEntries)
+      .leftJoin(users, eq(mileageEntries.userId, users.id))
+      .leftJoin(fromSites, eq(mileageEntries.fromSiteId, fromSites.id))
+      .leftJoin(toSites, eq(mileageEntries.toSiteId, toSites.id))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(mileageEntries.createdAt));
   }
@@ -2915,11 +2822,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Audit Sessions
-  async getAuditSessions(filters?: { siteId?: number; status?: string }): Promise<AuditSession[]> {
+  async getAuditSessions(filters?: { siteId?: number; status?: string }): Promise<any[]> {
+    const startedByUsers = aliasedTable(users, 'started_by_users');
+    const actorUsers = aliasedTable(users, 'actor_users');
     const conditions = [];
     if (filters?.siteId) conditions.push(eq(auditSessions.siteId, filters.siteId));
     if (filters?.status) conditions.push(eq(auditSessions.status, filters.status));
-    return await db.select().from(auditSessions)
+    return await db.select({
+      ...getTableColumns(auditSessions),
+      siteName: sql<string>`${itSites.name}`.as('site_name'),
+      roomName: sql<string>`${itRooms.name}`.as('room_name'),
+      startedByName: sql<string>`COALESCE(${startedByUsers.firstName} || ' ' || ${startedByUsers.lastName}, 'Unknown')`.as('started_by_name'),
+      actorName: sql<string>`COALESCE(${actorUsers.firstName} || ' ' || ${actorUsers.lastName}, 'Unknown')`.as('actor_name'),
+    }).from(auditSessions)
+      .leftJoin(itSites, eq(auditSessions.siteId, itSites.id))
+      .leftJoin(itRooms, eq(auditSessions.roomId, itRooms.id))
+      .leftJoin(startedByUsers, eq(auditSessions.startedByUserId, startedByUsers.id))
+      .leftJoin(actorUsers, eq(auditSessions.actorUserId, actorUsers.id))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(auditSessions.createdAt));
   }
@@ -2950,11 +2869,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Audit Logs
-  async getAuditLogs(filters?: { entityType?: string; performedById?: string }): Promise<AuditLog[]> {
-    const conditions = [];
+  async getAuditLogs(filters?: { entityType?: string; performedById?: string }): Promise<any[]> {
+    const performedByUser = aliasedTable(users, 'performed_by_user');
+    const conditions: any[] = [];
     if (filters?.entityType) conditions.push(eq(auditLogs.entityType, filters.entityType));
     if (filters?.performedById) conditions.push(eq(auditLogs.performedById, filters.performedById));
-    return await db.select().from(auditLogs)
+    return await db.select({
+      ...getTableColumns(auditLogs),
+      performedByName: sql<string>`COALESCE(${performedByUser.firstName} || ' ' || ${performedByUser.lastName}, 'Unknown')`.as('performed_by_name'),
+    }).from(auditLogs)
+      .leftJoin(performedByUser, eq(auditLogs.performedById, performedByUser.id))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(auditLogs.createdAt));
   }
@@ -3034,10 +2958,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // IT AUP Signatures
-  async getItAupSignatures(filters?: { studentId?: number; schoolYear?: string }): Promise<ItAupSignature[]> {
+  async getItAupSignatures(filters?: { studentId?: number; schoolYear?: string; templateId?: number }): Promise<ItAupSignature[]> {
     const conditions = [];
     if (filters?.studentId) conditions.push(eq(itAupSignatures.studentId, filters.studentId));
     if (filters?.schoolYear) conditions.push(eq(itAupSignatures.schoolYear, filters.schoolYear));
+    if (filters?.templateId) conditions.push(eq(itAupSignatures.templateId, filters.templateId));
     return await db.select().from(itAupSignatures)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(itAupSignatures.createdAt));
@@ -3097,8 +3022,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Batch Sessions
-  async getBatchSessions(): Promise<BatchSession[]> {
-    return await db.select().from(batchSessions).orderBy(desc(batchSessions.createdAt));
+  async getBatchSessions(): Promise<any[]> {
+    return await db.select({
+      ...getTableColumns(batchSessions),
+      siteName: sql<string>`${itSites.name}`.as('site_name'),
+      actorName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('actor_name'),
+    }).from(batchSessions)
+      .leftJoin(itSites, eq(batchSessions.siteId, itSites.id))
+      .leftJoin(users, eq(batchSessions.actorUserId, users.id))
+      .orderBy(desc(batchSessions.createdAt));
   }
 
   async getBatchSession(id: number): Promise<BatchSession | undefined> {
@@ -3117,12 +3049,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Classroom Loaners
-  async getClassroomLoaners(filters?: { teacherUserId?: string; siteId?: number; status?: string }): Promise<ClassroomLoaner[]> {
+  async getClassroomLoaners(filters?: { teacherUserId?: string; siteId?: number; status?: string }): Promise<any[]> {
     const conditions = [];
     if (filters?.teacherUserId) conditions.push(eq(classroomLoaners.teacherUserId, filters.teacherUserId));
     if (filters?.siteId) conditions.push(eq(classroomLoaners.siteId, filters.siteId));
     if (filters?.status) conditions.push(eq(classroomLoaners.status, filters.status));
-    return await db.select().from(classroomLoaners)
+    return await db.select({
+      ...getTableColumns(classroomLoaners),
+      teacherName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('teacher_name'),
+      studentName: sql<string>`COALESCE(${students.firstName} || ' ' || ${students.lastName}, 'Unknown')`.as('student_name'),
+    }).from(classroomLoaners)
+      .leftJoin(users, eq(classroomLoaners.teacherUserId, users.id))
+      .leftJoin(students, eq(classroomLoaners.studentId, students.id))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(classroomLoaners.createdAt));
   }
@@ -3188,11 +3126,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Room Reservations
-  async getRoomReservations(filters?: { siteId?: number; roomId?: number }): Promise<RoomReservation[]> {
+  async getRoomReservations(filters?: { siteId?: number; roomId?: number }): Promise<any[]> {
     const conditions = [];
     if (filters?.siteId) conditions.push(eq(roomReservations.siteId, filters.siteId));
     if (filters?.roomId) conditions.push(eq(roomReservations.roomId, filters.roomId));
-    return await db.select().from(roomReservations)
+    return await db.select({
+      ...getTableColumns(roomReservations),
+      reservedByName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('reserved_by_name'),
+    }).from(roomReservations)
+      .leftJoin(users, eq(roomReservations.reservedByUserId, users.id))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(roomReservations.startTime);
   }
@@ -3207,11 +3149,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Compliance Reviews
-  async getComplianceReviews(filters?: { status?: string; assetId?: number }): Promise<ComplianceReview[]> {
+  async getComplianceReviews(filters?: { status?: string; assetId?: number }): Promise<any[]> {
     const conditions = [];
     if (filters?.status) conditions.push(eq(complianceReviews.status, filters.status));
     if (filters?.assetId) conditions.push(eq(complianceReviews.assetId, filters.assetId));
-    return await db.select().from(complianceReviews)
+    return await db.select({
+      ...getTableColumns(complianceReviews),
+      reviewedByName: sql<string>`COALESCE(${users.firstName} || ' ' || ${users.lastName}, 'Unknown')`.as('reviewed_by_name'),
+    }).from(complianceReviews)
+      .leftJoin(users, eq(complianceReviews.reviewedByUserId, users.id))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(complianceReviews.createdAt));
   }

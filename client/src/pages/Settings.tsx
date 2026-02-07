@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import StudentsList from "@/pages/StudentsList";
 import AeriesIntegration from "@/pages/AeriesIntegration";
-import type { Profile, User, ModuleConfig, RolePermission, AupDocument, Device } from "@shared/schema";
+import type { Profile, User, ModuleConfig, RolePermission, AupDocument } from "@shared/schema";
 
 type StaffProfile = Profile & { user: User };
 
