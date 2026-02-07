@@ -2,7 +2,7 @@ import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/use-profile";
-import logoIcon from "@assets/IT_LOGO_1770427546154.png";
+import logoFull from "@assets/PRJUSD_Window_Color_Tagline_1770432785873.png";
 import {
   LayoutDashboard,
   FileText,
@@ -98,12 +98,9 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card shadow-sm fixed h-full z-30">
         <div className="p-6">
-          <div className="flex items-center gap-3 mb-8">
-            <img src={logoIcon} alt="PRJUSD Logo" className="h-10 w-10 object-contain" />
-            <div>
-              <h1 className="font-display font-bold text-lg leading-tight">PRJUSD Portal</h1>
-              <p className="text-xs text-muted-foreground font-medium">Campus Management</p>
-            </div>
+          <div className="flex flex-col items-center gap-2 mb-8">
+            <img src={logoFull} alt="Paso Robles Joint Unified School District" className="h-16 object-contain" data-testid="img-sidebar-logo" />
+            <p className="text-xs text-muted-foreground font-medium font-display">Campus Management Portal</p>
           </div>
           <Navigation />
         </div>
@@ -134,8 +131,8 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="flex-1 md:ml-64 flex flex-col min-h-screen">
         <header className="md:hidden sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-md px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <img src={logoIcon} alt="PRJUSD Logo" className="h-8 w-8 object-contain" />
-            <h1 className="font-display font-bold">PRJUSD Portal</h1>
+            <img src={logoFull} alt="PRJUSD Logo" className="h-10 object-contain" data-testid="img-mobile-logo" />
+            <h1 className="font-display font-bold">Portal</h1>
           </div>
           <Sheet>
             <SheetTrigger asChild>
