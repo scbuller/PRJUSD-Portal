@@ -37,6 +37,9 @@ export const ethnicityEnum = pgEnum('student_ethnicity', [
   'pacific_islander', 'white', 'two_or_more', 'not_specified'
 ]);
 
+// Consequence tracking status
+export const consequenceStatusEnum = pgEnum('consequence_status', ['pending', 'in_progress', 'completed', 'cancelled']);
+
 // PBIS positive behavior expectations
 export const pbisExpectationEnum = pgEnum('pbis_expectation', [
   'respect', 'responsibility', 'safety', 'kindness', 'perseverance', 'integrity'
@@ -89,6 +92,12 @@ export const incidents = pgTable("incidents", {
   othersInvolved: text("others_involved"),
   timeOfDay: text("time_of_day"),
   preReferralActions: text("pre_referral_actions"),
+  consequenceStatus: consequenceStatusEnum("consequence_status").default('pending'),
+  consequenceNotes: text("consequence_notes"),
+  followUpDate: timestamp("follow_up_date"),
+  resolvedAt: timestamp("resolved_at"),
+  resolvedBy: varchar("resolved_by"),
+  teacherNotified: boolean("teacher_notified").default(false),
   aeriesIncidentId: integer("aeries_incident_id"),
   occurredAt: timestamp("occurred_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),

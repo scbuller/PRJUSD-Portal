@@ -20,7 +20,8 @@ import {
   incidentTypeEnum,
   interventionTypeEnum,
   pbisExpectationEnum,
-  cicoStatusEnum
+  cicoStatusEnum,
+  consequenceStatusEnum
 } from './schema';
 
 export const errorSchemas = {
@@ -113,6 +114,21 @@ export const api = {
     get: {
       method: 'GET' as const,
       path: '/api/incidents/:id' as const,
+      responses: {
+        200: z.custom<typeof incidents.$inferSelect>(),
+        404: errorSchemas.notFound,
+      },
+    },
+    updateConsequence: {
+      method: 'PATCH' as const,
+      path: '/api/incidents/:id/consequence' as const,
+      input: z.object({
+        consequenceStatus: z.enum(consequenceStatusEnum.enumValues).optional(),
+        consequenceNotes: z.string().optional(),
+        adminAction: z.string().optional(),
+        followUpDate: z.string().optional(),
+        teacherNotified: z.boolean().optional(),
+      }),
       responses: {
         200: z.custom<typeof incidents.$inferSelect>(),
         404: errorSchemas.notFound,

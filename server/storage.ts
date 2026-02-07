@@ -58,6 +58,17 @@ export interface IStorage extends IAuthStorage {
   getIncident(id: number): Promise<Incident | undefined>;
   createIncident(incident: InsertIncident & { reporterId: string }): Promise<Incident>;
   
+  // Incident Consequence Updates
+  updateIncidentConsequence(id: number, updates: Partial<{
+    consequenceStatus: string;
+    consequenceNotes: string;
+    adminAction: string;
+    followUpDate: Date;
+    resolvedAt: Date;
+    resolvedBy: string;
+    teacherNotified: boolean;
+  }>): Promise<any>;
+
   // Interventions
   getInterventions(filters?: { studentId?: number; incidentId?: number }): Promise<(Intervention & { student: Student })[]>;
   createIntervention(intervention: InsertIntervention & { staffId: string }): Promise<Intervention>;
@@ -175,6 +186,12 @@ export class DatabaseStorage implements IStorage {
       othersInvolved: incidents.othersInvolved,
       timeOfDay: incidents.timeOfDay,
       preReferralActions: incidents.preReferralActions,
+      consequenceStatus: incidents.consequenceStatus,
+      consequenceNotes: incidents.consequenceNotes,
+      followUpDate: incidents.followUpDate,
+      resolvedAt: incidents.resolvedAt,
+      resolvedBy: incidents.resolvedBy,
+      teacherNotified: incidents.teacherNotified,
       aeriesIncidentId: incidents.aeriesIncidentId,
       occurredAt: incidents.occurredAt,
       createdAt: incidents.createdAt,
@@ -200,6 +217,11 @@ export class DatabaseStorage implements IStorage {
   async createIncident(incident: InsertIncident & { reporterId: string }): Promise<Incident> {
     const [newIncident] = await db.insert(incidents).values(incident).returning();
     return newIncident;
+  }
+
+  async updateIncidentConsequence(id: number, updates: any) {
+    const [updated] = await db.update(incidents).set(updates).where(eq(incidents.id, id)).returning();
+    return updated;
   }
 
   // Interventions

@@ -102,6 +102,33 @@ export async function registerRoutes(
     res.json(incident);
   });
 
+  app.patch(api.incidents.updateConsequence.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    try {
+      const input = api.incidents.updateConsequence.input.parse(req.body);
+      const updates: any = {};
+      if (input.consequenceStatus) updates.consequenceStatus = input.consequenceStatus;
+      if (input.consequenceNotes !== undefined) updates.consequenceNotes = input.consequenceNotes;
+      if (input.adminAction) updates.adminAction = input.adminAction;
+      if (input.followUpDate) updates.followUpDate = new Date(input.followUpDate);
+      if (input.teacherNotified !== undefined) updates.teacherNotified = input.teacherNotified;
+      if (input.consequenceStatus === 'completed') {
+        updates.resolvedAt = new Date();
+        updates.resolvedBy = userId;
+      }
+      const incident = await storage.updateIncidentConsequence(Number(req.params.id), updates);
+      if (!incident) return res.status(404).json({ message: "Not found" });
+      res.json(incident);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
   // --- Interventions ---
   app.get(api.interventions.list.path, requireAuth, async (req, res) => {
     const filters: any = {};
