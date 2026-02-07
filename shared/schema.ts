@@ -126,6 +126,7 @@ export const students = pgTable("students", {
   birthDate: text("birth_date"),
   birthCountry: text("birth_country"),
   iepStatus: boolean("iep_status").default(false),
+  plan504Status: boolean("plan_504_status").default(false),
   elStatus: boolean("el_status").default(false),
   aeriesId: text("aeries_id"),
   createdAt: timestamp("created_at").defaultNow(),
@@ -285,9 +286,26 @@ export const selCheckins = pgTable("sel_checkins", {
   mood: moodScaleEnum("mood").notNull(),
   note: text("note"),
   needsFollowUp: boolean("needs_follow_up").default(false),
+  talkAboutReason: text("talk_about_reason"),
   followedUpBy: varchar("followed_up_by"),
   followUpNotes: text("follow_up_notes"),
   checkinDate: timestamp("checkin_date").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const selTaskStatusEnum = pgEnum('sel_task_status', ['open', 'in_progress', 'completed']);
+
+export const selFollowUpTasks = pgTable("sel_follow_up_tasks", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  checkinId: integer("checkin_id").references(() => selCheckins.id),
+  assignedTo: varchar("assigned_to").notNull(),
+  reason: text("reason").notNull(),
+  dueDate: timestamp("due_date"),
+  status: selTaskStatusEnum("status").default('open').notNull(),
+  notes: text("notes"),
+  createdBy: varchar("created_by").notNull(),
+  completedAt: timestamp("completed_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -446,6 +464,7 @@ export const insertNoContactPairSchema = createInsertSchema(noContactPairs).omit
 export const insertRewardsCatalogSchema = createInsertSchema(rewardsCatalog).omit({ id: true, createdAt: true, createdBy: true });
 export const insertRewardsRedemptionSchema = createInsertSchema(rewardsRedemptions).omit({ id: true, createdAt: true, redeemedBy: true, fulfilledAt: true });
 export const insertSelCheckinSchema = createInsertSchema(selCheckins).omit({ id: true, createdAt: true, followedUpBy: true, followUpNotes: true });
+export const insertSelFollowUpTaskSchema = createInsertSchema(selFollowUpTasks).omit({ id: true, createdAt: true, completedAt: true });
 export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords).omit({ id: true, createdAt: true, recordedBy: true, aeriesSynced: true });
 export const insertAnnouncementSchema = createInsertSchema(announcements).omit({ id: true, createdAt: true, authorId: true });
 export const insertEventSchema = createInsertSchema(events).omit({ id: true, createdAt: true, createdBy: true });
@@ -480,6 +499,8 @@ export type RewardsRedemption = typeof rewardsRedemptions.$inferSelect;
 export type InsertRewardsRedemption = z.infer<typeof insertRewardsRedemptionSchema>;
 export type SelCheckin = typeof selCheckins.$inferSelect;
 export type InsertSelCheckin = z.infer<typeof insertSelCheckinSchema>;
+export type SelFollowUpTask = typeof selFollowUpTasks.$inferSelect;
+export type InsertSelFollowUpTask = z.infer<typeof insertSelFollowUpTaskSchema>;
 export type AttendanceRecord = typeof attendanceRecords.$inferSelect;
 export type InsertAttendanceRecord = z.infer<typeof insertAttendanceRecordSchema>;
 export type Announcement = typeof announcements.$inferSelect;
@@ -499,7 +520,8 @@ export type CicoPlanWithStudent = CicoPlan & { student: Student };
 export type CicoDailyReportWithPlan = CicoDailyReport & { student: Student };
 export type HallPassWithStudent = HallPass & { student: Student; issuer?: { firstName: string | null; lastName: string | null } };
 export type NoContactPairWithStudents = NoContactPair & { student1: Student; student2: Student };
-export type SelCheckinWithStudent = SelCheckin & { student: Student };
+export type SelCheckinWithStudent = SelCheckin & { student: Student; hasCicoPlan?: boolean };
+export type SelFollowUpTaskWithDetails = SelFollowUpTask & { student: Student; assignee?: { firstName: string | null; lastName: string | null }; creator?: { firstName: string | null; lastName: string | null } };
 export type AttendanceRecordWithStudent = AttendanceRecord & { student: Student };
 export type RewardsRedemptionWithDetails = RewardsRedemption & { student: Student; reward: RewardItem };
 export type EventWithCheckins = Event & { checkinCount?: number };

@@ -4,7 +4,7 @@ import {
   users, profiles, students, incidents, interventions, aeriesConfig, positiveBehaviors,
   cicoPlans, cicoDailyReports,
   hallPasses, noContactPairs, noContactAlerts, rewardsCatalog, rewardsRedemptions,
-  selCheckins, attendanceRecords, announcements, events, eventCheckins, moduleConfig,
+  selCheckins, selFollowUpTasks, attendanceRecords, announcements, events, eventCheckins, moduleConfig,
   getCalpadsFederalRaceCategory,
   type User, type UpsertUser, type Profile, type InsertProfile,
   type Student, type InsertStudent, type Incident, type InsertIncident,
@@ -18,6 +18,7 @@ import {
   type RewardItem, type InsertRewardItem,
   type RewardsRedemption, type InsertRewardsRedemption,
   type SelCheckin, type InsertSelCheckin,
+  type SelFollowUpTask, type InsertSelFollowUpTask,
   type AttendanceRecord, type InsertAttendanceRecord,
   type Announcement, type InsertAnnouncement,
   type Event, type InsertEvent,
@@ -158,8 +159,14 @@ export interface IStorage extends IAuthStorage {
 
   // SEL Check-Ins
   getSelCheckins(filters?: { studentId?: number; needsFollowUp?: boolean }): Promise<(SelCheckin & { student: Student })[]>;
+  getStudentByStudentId(studentId: string): Promise<Student | undefined>;
   createSelCheckin(checkin: InsertSelCheckin): Promise<SelCheckin>;
   updateSelCheckin(id: number, updates: Partial<SelCheckin>): Promise<SelCheckin>;
+
+  // SEL Follow-Up Tasks
+  getSelFollowUpTasks(filters?: { assignedTo?: string; status?: string }): Promise<(SelFollowUpTask & { student: Student })[]>;
+  createSelFollowUpTask(task: InsertSelFollowUpTask): Promise<SelFollowUpTask>;
+  updateSelFollowUpTask(id: number, updates: Partial<SelFollowUpTask>): Promise<SelFollowUpTask>;
 
   // Attendance
   getAttendanceRecords(filters?: { studentId?: number; date?: string; status?: string }): Promise<(AttendanceRecord & { student: Student })[]>;
@@ -1114,6 +1121,7 @@ export class DatabaseStorage implements IStorage {
       mood: selCheckins.mood,
       note: selCheckins.note,
       needsFollowUp: selCheckins.needsFollowUp,
+      talkAboutReason: selCheckins.talkAboutReason,
       followedUpBy: selCheckins.followedUpBy,
       followUpNotes: selCheckins.followUpNotes,
       checkinDate: selCheckins.checkinDate,
@@ -1132,6 +1140,11 @@ export class DatabaseStorage implements IStorage {
     return await query;
   }
 
+  async getStudentByStudentId(studentId: string): Promise<Student | undefined> {
+    const [student] = await db.select().from(students).where(eq(students.studentId, studentId));
+    return student;
+  }
+
   async createSelCheckin(checkin: InsertSelCheckin): Promise<SelCheckin> {
     const [newCheckin] = await db.insert(selCheckins).values(checkin).returning();
     return newCheckin;
@@ -1139,6 +1152,47 @@ export class DatabaseStorage implements IStorage {
 
   async updateSelCheckin(id: number, updates: Partial<SelCheckin>): Promise<SelCheckin> {
     const [updated] = await db.update(selCheckins).set(updates).where(eq(selCheckins.id, id)).returning();
+    return updated;
+  }
+
+  async getSelFollowUpTasks(filters?: { assignedTo?: string; status?: string }): Promise<(SelFollowUpTask & { student: Student })[]> {
+    const conditions = [];
+    if (filters?.assignedTo) conditions.push(eq(selFollowUpTasks.assignedTo, filters.assignedTo));
+    if (filters?.status) conditions.push(eq(selFollowUpTasks.status, filters.status as any));
+
+    const query = db.select({
+      id: selFollowUpTasks.id,
+      studentId: selFollowUpTasks.studentId,
+      checkinId: selFollowUpTasks.checkinId,
+      assignedTo: selFollowUpTasks.assignedTo,
+      reason: selFollowUpTasks.reason,
+      dueDate: selFollowUpTasks.dueDate,
+      status: selFollowUpTasks.status,
+      notes: selFollowUpTasks.notes,
+      createdBy: selFollowUpTasks.createdBy,
+      completedAt: selFollowUpTasks.completedAt,
+      createdAt: selFollowUpTasks.createdAt,
+      student: students,
+    })
+    .from(selFollowUpTasks)
+    .innerJoin(students, eq(selFollowUpTasks.studentId, students.id))
+    .orderBy(desc(selFollowUpTasks.createdAt));
+
+    if (conditions.length > 0) {
+      // @ts-ignore
+      query.where(and(...conditions));
+    }
+
+    return await query;
+  }
+
+  async createSelFollowUpTask(task: InsertSelFollowUpTask): Promise<SelFollowUpTask> {
+    const [newTask] = await db.insert(selFollowUpTasks).values(task).returning();
+    return newTask;
+  }
+
+  async updateSelFollowUpTask(id: number, updates: Partial<SelFollowUpTask>): Promise<SelFollowUpTask> {
+    const [updated] = await db.update(selFollowUpTasks).set(updates).where(eq(selFollowUpTasks.id, id)).returning();
     return updated;
   }
 

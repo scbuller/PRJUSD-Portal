@@ -15,7 +15,7 @@ PRJUSD Portal is a PBIS-aligned school safety and incident management platform d
 - **Digital Hall Passes** (`/hall-passes`): Issue, monitor, and return digital hall passes with real-time elapsed time tracking, auto-refresh timer, and destination tracking
 - **No-Contact Safety** (`/no-contact`): Manage no-contact student pairs with automatic enforcement during hall pass issuance, conflict detection, and safety alerts
 - **PBIS Rewards Store** (`/rewards`): Catalog of redeemable rewards, point balance tracking (positive behaviors earned minus redemptions spent), and redemption management
-- **SEL Check-Ins** (`/sel-checkins`): Social-emotional wellness tracking with 5-level mood scale (great/good/okay/struggling/crisis), follow-up flagging, and daily mood overview
+- **SEL Check-Ins** (`/sel-checkins`): Staff dashboard for social-emotional wellness monitoring with priority students tab (urgency scoring), IEP/504/CICO badges, "I need to talk to someone" tracking with required reasons, follow-up task assignment to staff, mood trend visualization. Public student-facing check-in form at `/sel-checkin` (no auth required) with Student ID entry, 5-level mood selection, optional "I need to talk to someone" with required reason field, and 7-language translation (English, Spanish, Vietnamese, Tagalog, Chinese, Korean, Arabic).
 - **Attendance Tracking** (`/attendance`): Period-by-period attendance recording with tardy tracking, excused/unexcused status, and daily attendance summaries
 - **Announcements** (`/announcements`): School-wide announcements with priority levels (low/normal/high/urgent), target grades, and expiration dates
 - **Event Check-Ins** (`/events`): Event management and student check-in tracking for assemblies, activities, field trips, and meetings
@@ -56,8 +56,8 @@ Preferred communication style: Simple, everyday language.
 - **Database**: PostgreSQL via `node-postgres` (pg) driver
 - **ORM**: Drizzle ORM with PostgreSQL dialect
 - **Schema Management**: `drizzle-kit push` for schema migrations (no migration files needed for dev)
-- **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title), `students`, `incidents`, `interventions`, `aeries_config`, `positive_behaviors`, `cico_plans`, `cico_daily_reports`, `hall_passes`, `no_contact_pairs`, `no_contact_alerts`, `rewards_catalog`, `rewards_redemptions`, `sel_checkins`, `attendance_records`, `announcements`, `events`, `event_checkins`
-- **Enums**: PostgreSQL enums for `user_role`, `incident_type`, `intervention_type`, `incident_location`, `incident_motivation`, `admin_action`, `time_of_day`, `pass_status`, `pass_destination`, `mood_scale`, `attendance_status`, `announcement_priority`, `event_type`, `consequence_status`, `pbis_expectation`, `cico_status`
+- **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title), `students`, `incidents`, `interventions`, `aeries_config`, `positive_behaviors`, `cico_plans`, `cico_daily_reports`, `hall_passes`, `no_contact_pairs`, `no_contact_alerts`, `rewards_catalog`, `rewards_redemptions`, `sel_checkins`, `sel_follow_up_tasks`, `attendance_records`, `announcements`, `events`, `event_checkins`
+- **Enums**: PostgreSQL enums for `user_role`, `incident_type`, `intervention_type`, `incident_location`, `incident_motivation`, `admin_action`, `time_of_day`, `pass_status`, `pass_destination`, `mood_scale`, `attendance_status`, `announcement_priority`, `event_type`, `consequence_status`, `pbis_expectation`, `cico_status`, `sel_task_status`
 
 ### Authentication & Authorization
 - **Auth Provider**: Replit Auth via OpenID Connect (OIDC)

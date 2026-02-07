@@ -815,7 +815,13 @@ export async function registerRoutes(
     if (req.query.studentId) filters.studentId = Number(req.query.studentId);
     if (req.query.needsFollowUp === 'true') filters.needsFollowUp = true;
     const checkins = await storage.getSelCheckins(filters);
-    res.json(checkins);
+    const activeCicoPlans = await storage.getCicoPlans({ status: 'active' });
+    const cicoStudentIds = new Set(activeCicoPlans.map((p: any) => p.studentId));
+    const enriched = checkins.map((c: any) => ({
+      ...c,
+      hasCicoPlan: cicoStudentIds.has(c.studentId),
+    }));
+    res.json(enriched);
   });
 
   app.post(api.sel.create.path, requireAuth, async (req: any, res) => {
@@ -829,6 +835,37 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/sel-checkins/public", async (req: any, res) => {
+    try {
+      const { studentIdNumber, mood, note, needsToTalk, talkAboutReason } = req.body;
+      if (!studentIdNumber || !mood) {
+        return res.status(400).json({ message: "Student ID and mood are required" });
+      }
+      const student = await storage.getStudentByStudentId(studentIdNumber);
+      if (!student) {
+        return res.status(404).json({ message: "Student ID not found. Please check your ID number and try again." });
+      }
+      const validMoods = ['great', 'good', 'okay', 'struggling', 'crisis'];
+      if (!validMoods.includes(mood)) {
+        return res.status(400).json({ message: "Invalid mood selection" });
+      }
+      if (needsToTalk && !talkAboutReason?.trim()) {
+        return res.status(400).json({ message: "Please tell us what you'd like to talk about" });
+      }
+      const checkin = await storage.createSelCheckin({
+        studentId: student.id,
+        mood,
+        note: note || null,
+        needsFollowUp: needsToTalk || false,
+        talkAboutReason: needsToTalk ? talkAboutReason : null,
+      });
+      res.status(201).json({ success: true, checkinId: checkin.id });
+    } catch (err) {
+      console.error("Public SEL check-in error:", err);
+      res.status(500).json({ message: "Something went wrong. Please try again." });
+    }
+  });
+
   app.patch(api.sel.update.path, requireAuth, async (req: any, res) => {
     const { followUpNotes, needsFollowUp, followUpBy } = req.body;
     const updates: any = {};
@@ -837,6 +874,49 @@ export async function registerRoutes(
     if (followUpBy !== undefined) updates.followUpBy = followUpBy;
     const checkin = await storage.updateSelCheckin(Number(req.params.id), updates);
     res.json(checkin);
+  });
+
+  // --- SEL Follow-Up Tasks ---
+  app.get("/api/sel-tasks", requireAuth, async (req: any, res) => {
+    const filters: any = {};
+    if (req.query.assignedTo) filters.assignedTo = req.query.assignedTo;
+    if (req.query.status) filters.status = req.query.status;
+    const tasks = await storage.getSelFollowUpTasks(filters);
+    res.json(tasks);
+  });
+
+  app.post("/api/sel-tasks", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { studentId, checkinId, assignedTo, reason, dueDate, notes } = req.body;
+      if (!studentId || !assignedTo || !reason) {
+        return res.status(400).json({ message: "Student, assignee, and reason are required" });
+      }
+      const task = await storage.createSelFollowUpTask({
+        studentId,
+        checkinId: checkinId || null,
+        assignedTo,
+        reason,
+        dueDate: dueDate ? new Date(dueDate) : null,
+        notes: notes || null,
+        status: 'open',
+        createdBy: userId,
+      });
+      res.status(201).json(task);
+    } catch (err) {
+      console.error("Create SEL task error:", err);
+      res.status(500).json({ message: "Failed to create task" });
+    }
+  });
+
+  app.patch("/api/sel-tasks/:id", requireAuth, async (req: any, res) => {
+    const { status, notes } = req.body;
+    const updates: any = {};
+    if (status) updates.status = status;
+    if (notes !== undefined) updates.notes = notes;
+    if (status === 'completed') updates.completedAt = new Date();
+    const task = await storage.updateSelFollowUpTask(Number(req.params.id), updates);
+    res.json(task);
   });
 
   // --- Attendance ---

@@ -22,6 +22,7 @@ import Attendance from "@/pages/Attendance";
 import HallPasses from "@/pages/HallPasses";
 import RewardsStore from "@/pages/RewardsStore";
 import SelCheckins from "@/pages/SelCheckins";
+import SelCheckinPublic from "@/pages/SelCheckinPublic";
 import Announcements from "@/pages/Announcements";
 import EventCheckin from "@/pages/EventCheckin";
 import NoContact from "@/pages/NoContact";
@@ -50,6 +51,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Landing} />
+      <Route path="/sel-checkin" component={SelCheckinPublic} />
       
       {/* Protected Routes */}
       <Route path="/home">
