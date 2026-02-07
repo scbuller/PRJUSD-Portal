@@ -40,3 +40,6 @@ waitForPort = 5000
 
 [agent]
 integrations = ["javascript_log_in_with_replit:2.0.0"]
+
+[objectStorage]
+defaultBucketID = "replit-objstore-c1ce317a-9095-4f46-a9ce-05894e618ed9"

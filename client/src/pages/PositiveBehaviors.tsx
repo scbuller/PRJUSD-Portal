@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Layout } from "@/components/Layout";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useStudents } from "@/hooks/use-students";
@@ -77,6 +78,7 @@ type LeaderboardEntry = {
 };
 
 export default function PositiveBehaviors() {
+  const [location, setLocation] = useLocation();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState("");
   const [selectedExpectation, setSelectedExpectation] = useState("");
@@ -84,6 +86,13 @@ export default function PositiveBehaviors() {
   const [description, setDescription] = useState("");
   const [selectedLocation, setSelectedLocation] = useState("");
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (location === "/positive-behaviors/new") {
+      setDialogOpen(true);
+      setLocation("/positive-behaviors", { replace: true });
+    }
+  }, [location, setLocation]);
 
   const { data: students } = useStudents();
   const { data: behaviors, isLoading: behaviorsLoading } = useQuery<PositiveBehaviorWithStudent[]>({

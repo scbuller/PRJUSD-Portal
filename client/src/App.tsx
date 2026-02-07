@@ -85,6 +85,9 @@ function Router() {
       <Route path="/students">
         <ProtectedRoute component={StudentsList} />
       </Route>
+      <Route path="/positive-behaviors/new">
+        <ProtectedRoute component={PositiveBehaviors} />
+      </Route>
       <Route path="/positive-behaviors">
         <ProtectedRoute component={PositiveBehaviors} />
       </Route>
