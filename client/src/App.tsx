@@ -16,6 +16,7 @@ import AeriesIntegration from "@/pages/AeriesIntegration";
 import SwisAnalytics from "@/pages/SwisAnalytics";
 import StudentProfile from "@/pages/StudentProfile";
 import PositiveBehaviors from "@/pages/PositiveBehaviors";
+import CicoTracking from "@/pages/CicoTracking";
 import NotFound from "@/pages/NotFound";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -62,6 +63,9 @@ function Router() {
       </Route>
       <Route path="/positive-behaviors">
         <ProtectedRoute component={PositiveBehaviors} />
+      </Route>
+      <Route path="/cico">
+        <ProtectedRoute component={CicoTracking} />
       </Route>
       <Route path="/analytics">
         <ProtectedRoute component={SwisAnalytics} />

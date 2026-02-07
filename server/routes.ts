@@ -201,6 +201,71 @@ export async function registerRoutes(
     }
   });
 
+  // --- CICO (Check-In/Check-Out) ---
+  app.get(api.cico.plans.list.path, requireAuth, async (req, res) => {
+    const filters: any = {};
+    if (req.query.studentId) filters.studentId = Number(req.query.studentId);
+    if (req.query.status) filters.status = req.query.status;
+    const plans = await storage.getCicoPlans(filters);
+    res.json(plans);
+  });
+
+  app.get(api.cico.plans.get.path, requireAuth, async (req, res) => {
+    const plan = await storage.getCicoPlan(Number(req.params.id));
+    if (!plan) return res.status(404).json({ message: "Not found" });
+    res.json(plan);
+  });
+
+  app.post(api.cico.plans.create.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    try {
+      const body = { ...req.body };
+      if (typeof body.startDate === 'string') body.startDate = new Date(body.startDate);
+      if (typeof body.endDate === 'string') body.endDate = new Date(body.endDate);
+      const input = api.cico.plans.create.input.parse(body);
+      const plan = await storage.createCicoPlan({ ...input, mentorId: userId });
+      res.status(201).json(plan);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.patch(api.cico.plans.update.path, requireAuth, async (req: any, res) => {
+    try {
+      const input = api.cico.plans.update.input.parse(req.body);
+      const updates: any = {};
+      if (input.status) updates.status = input.status;
+      if (input.goalPercent) updates.goalPercent = input.goalPercent;
+      if (input.endDate) updates.endDate = new Date(input.endDate);
+      if (input.notes !== undefined) updates.notes = input.notes;
+      const plan = await storage.updateCicoPlan(Number(req.params.id), updates);
+      res.json(plan);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
+  app.get(api.cico.dailyReports.list.path, requireAuth, async (req, res) => {
+    const reports = await storage.getCicoDailyReports(Number(req.params.planId));
+    res.json(reports);
+  });
+
+  app.post(api.cico.dailyReports.create.path, requireAuth, async (req: any, res) => {
+    try {
+      const planId = Number(req.params.planId);
+      const body = { ...req.body };
+      if (typeof body.reportDate === 'string') body.reportDate = new Date(body.reportDate);
+      const input = api.cico.dailyReports.create.input.parse(body);
+      const report = await storage.createCicoDailyReport({ ...input, planId });
+      res.status(201).json(report);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json(err);
+      throw err;
+    }
+  });
+
   // --- Aeries Integration ---
   app.get(api.aeries.getConfig.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
@@ -346,6 +411,47 @@ async function seedDatabase() {
       await storage.createPositiveBehavior({ ...data, awardedBy: demoReporterId });
     }
 
-    console.log("SWIS demo seeding complete: 8 students, 18 incidents, 15 positive behaviors.");
+    // Seed CICO plans for Tier 2 demo
+    const cicoPlan1 = await storage.createCicoPlan({
+      studentId: s1.id,
+      mentorId: demoReporterId,
+      goalPercent: 80,
+      status: "active",
+      startDate: new Date("2026-01-13"),
+      notes: "Frequent classroom disruptions; goal is to reduce defiance and improve on-task behavior.",
+    });
+    const cicoPlan2 = await storage.createCicoPlan({
+      studentId: s3.id,
+      mentorId: demoReporterId,
+      goalPercent: 75,
+      status: "active",
+      startDate: new Date("2026-01-20"),
+      notes: "Social skill development; focus on respectful interactions with peers.",
+    });
+
+    // Seed daily reports for plan 1
+    const dprData1 = [
+      { planId: cicoPlan1.id, studentId: s1.id, reportDate: new Date("2026-01-13"), checkedIn: true, checkedOut: true, period1Score: 2, period2Score: 1, period3Score: 2, period4Score: 3, period5Score: 2, period6Score: 1 },
+      { planId: cicoPlan1.id, studentId: s1.id, reportDate: new Date("2026-01-14"), checkedIn: true, checkedOut: true, period1Score: 2, period2Score: 2, period3Score: 2, period4Score: 2, period5Score: 3, period6Score: 2 },
+      { planId: cicoPlan1.id, studentId: s1.id, reportDate: new Date("2026-01-15"), checkedIn: true, checkedOut: false, period1Score: 1, period2Score: 1, period3Score: 2, period4Score: 1, period5Score: 2, period6Score: 1 },
+      { planId: cicoPlan1.id, studentId: s1.id, reportDate: new Date("2026-01-16"), checkedIn: true, checkedOut: true, period1Score: 3, period2Score: 2, period3Score: 3, period4Score: 2, period5Score: 3, period6Score: 2 },
+      { planId: cicoPlan1.id, studentId: s1.id, reportDate: new Date("2026-01-20"), checkedIn: true, checkedOut: true, period1Score: 2, period2Score: 3, period3Score: 2, period4Score: 3, period5Score: 2, period6Score: 3 },
+      { planId: cicoPlan1.id, studentId: s1.id, reportDate: new Date("2026-01-21"), checkedIn: true, checkedOut: true, period1Score: 3, period2Score: 2, period3Score: 3, period4Score: 3, period5Score: 3, period6Score: 2 },
+    ];
+    for (const data of dprData1) {
+      await storage.createCicoDailyReport(data);
+    }
+
+    // Seed daily reports for plan 2
+    const dprData2 = [
+      { planId: cicoPlan2.id, studentId: s3.id, reportDate: new Date("2026-01-20"), checkedIn: true, checkedOut: true, period1Score: 1, period2Score: 2, period3Score: 1, period4Score: 2, period5Score: 1, period6Score: 2 },
+      { planId: cicoPlan2.id, studentId: s3.id, reportDate: new Date("2026-01-21"), checkedIn: true, checkedOut: true, period1Score: 2, period2Score: 2, period3Score: 2, period4Score: 1, period5Score: 2, period6Score: 2 },
+      { planId: cicoPlan2.id, studentId: s3.id, reportDate: new Date("2026-01-22"), checkedIn: false, checkedOut: true, period1Score: 2, period2Score: 1, period3Score: 2, period4Score: 2, period5Score: 3, period6Score: 1 },
+    ];
+    for (const data of dprData2) {
+      await storage.createCicoDailyReport(data);
+    }
+
+    console.log("SWIS demo seeding complete: 8 students, 18 incidents, 15 positive behaviors, 2 CICO plans.");
   }
 }

@@ -7,15 +7,20 @@ import {
   insertProfileSchema,
   insertAeriesConfigSchema,
   insertPositiveBehaviorSchema,
+  insertCicoPlanSchema,
+  insertCicoDailyReportSchema,
   students,
   incidents,
   interventions,
   profiles,
   aeriesConfig,
   positiveBehaviors,
+  cicoPlans,
+  cicoDailyReports,
   incidentTypeEnum,
   interventionTypeEnum,
-  pbisExpectationEnum
+  pbisExpectationEnum,
+  cicoStatusEnum
 } from './schema';
 
 export const errorSchemas = {
@@ -222,6 +227,68 @@ export const api = {
           grade: z.number(),
           totalPoints: z.number(),
         })),
+      },
+    },
+  },
+
+  // CICO (Check-In/Check-Out) Tier 2
+  cico: {
+    plans: {
+      list: {
+        method: 'GET' as const,
+        path: '/api/cico/plans' as const,
+        responses: {
+          200: z.array(z.custom<typeof cicoPlans.$inferSelect & { student: typeof students.$inferSelect }>()),
+        },
+      },
+      get: {
+        method: 'GET' as const,
+        path: '/api/cico/plans/:id' as const,
+        responses: {
+          200: z.custom<typeof cicoPlans.$inferSelect & { student: typeof students.$inferSelect }>(),
+          404: errorSchemas.notFound,
+        },
+      },
+      create: {
+        method: 'POST' as const,
+        path: '/api/cico/plans' as const,
+        input: insertCicoPlanSchema,
+        responses: {
+          201: z.custom<typeof cicoPlans.$inferSelect>(),
+          400: errorSchemas.validation,
+        },
+      },
+      update: {
+        method: 'PATCH' as const,
+        path: '/api/cico/plans/:id' as const,
+        input: z.object({
+          status: z.enum(cicoStatusEnum.enumValues).optional(),
+          goalPercent: z.number().min(1).max(100).optional(),
+          endDate: z.string().optional(),
+          notes: z.string().optional(),
+        }),
+        responses: {
+          200: z.custom<typeof cicoPlans.$inferSelect>(),
+          404: errorSchemas.notFound,
+        },
+      },
+    },
+    dailyReports: {
+      list: {
+        method: 'GET' as const,
+        path: '/api/cico/plans/:planId/reports' as const,
+        responses: {
+          200: z.array(z.custom<typeof cicoDailyReports.$inferSelect>()),
+        },
+      },
+      create: {
+        method: 'POST' as const,
+        path: '/api/cico/plans/:planId/reports' as const,
+        input: insertCicoDailyReportSchema.omit({ planId: true }),
+        responses: {
+          201: z.custom<typeof cicoDailyReports.$inferSelect>(),
+          400: errorSchemas.validation,
+        },
       },
     },
   },

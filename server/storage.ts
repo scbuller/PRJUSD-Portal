@@ -2,11 +2,14 @@
 import { db } from "./db";
 import { 
   users, profiles, students, incidents, interventions, aeriesConfig, positiveBehaviors,
+  cicoPlans, cicoDailyReports,
   type User, type UpsertUser, type Profile, type InsertProfile,
   type Student, type InsertStudent, type Incident, type InsertIncident,
   type Intervention, type InsertIntervention,
   type AeriesConfig, type InsertAeriesConfig,
-  type PositiveBehavior, type InsertPositiveBehavior
+  type PositiveBehavior, type InsertPositiveBehavior,
+  type CicoPlan, type InsertCicoPlan,
+  type CicoDailyReport, type InsertCicoDailyReport
 } from "@shared/schema";
 import { eq, desc, and, count, sql, gte, lte } from "drizzle-orm";
 import { IAuthStorage } from "./replit_integrations/auth/storage";
@@ -68,6 +71,15 @@ export interface IStorage extends IAuthStorage {
   getPositiveBehaviors(filters?: { studentId?: number }): Promise<(PositiveBehavior & { student: Student })[]>;
   createPositiveBehavior(pb: InsertPositiveBehavior & { awardedBy: string }): Promise<PositiveBehavior>;
   getPositiveBehaviorLeaderboard(): Promise<{ studentId: number; firstName: string; lastName: string; grade: number; totalPoints: number }[]>;
+
+  // CICO (Check-In/Check-Out)
+  getCicoPlans(filters?: { studentId?: number; status?: string }): Promise<(CicoPlan & { student: Student })[]>;
+  getCicoPlan(id: number): Promise<(CicoPlan & { student: Student }) | undefined>;
+  createCicoPlan(plan: InsertCicoPlan & { mentorId: string }): Promise<CicoPlan>;
+  updateCicoPlan(id: number, updates: Partial<CicoPlan>): Promise<CicoPlan>;
+  getCicoDailyReports(planId: number): Promise<CicoDailyReport[]>;
+  createCicoDailyReport(report: InsertCicoDailyReport): Promise<CicoDailyReport>;
+  updateCicoDailyReport(id: number, updates: Partial<CicoDailyReport>): Promise<CicoDailyReport>;
 
   // Aeries Config
   getAeriesConfig(): Promise<AeriesConfig | undefined>;
@@ -466,6 +478,97 @@ export class DatabaseStorage implements IStorage {
       .limit(20);
 
     return result.map(r => ({ ...r, totalPoints: Number(r.totalPoints) }));
+  }
+
+  // CICO Plans
+  async getCicoPlans(filters?: { studentId?: number; status?: string }): Promise<(CicoPlan & { student: Student })[]> {
+    const conditions = [];
+    if (filters?.studentId) conditions.push(eq(cicoPlans.studentId, filters.studentId));
+    if (filters?.status) conditions.push(eq(cicoPlans.status, filters.status as any));
+
+    const query = db.select({
+      id: cicoPlans.id,
+      studentId: cicoPlans.studentId,
+      mentorId: cicoPlans.mentorId,
+      goalPercent: cicoPlans.goalPercent,
+      status: cicoPlans.status,
+      startDate: cicoPlans.startDate,
+      endDate: cicoPlans.endDate,
+      notes: cicoPlans.notes,
+      createdAt: cicoPlans.createdAt,
+      student: students,
+    })
+    .from(cicoPlans)
+    .innerJoin(students, eq(cicoPlans.studentId, students.id))
+    .orderBy(desc(cicoPlans.createdAt));
+
+    if (conditions.length > 0) {
+      // @ts-ignore
+      query.where(and(...conditions));
+    }
+
+    return await query;
+  }
+
+  async getCicoPlan(id: number): Promise<(CicoPlan & { student: Student }) | undefined> {
+    const [plan] = await db.select({
+      id: cicoPlans.id,
+      studentId: cicoPlans.studentId,
+      mentorId: cicoPlans.mentorId,
+      goalPercent: cicoPlans.goalPercent,
+      status: cicoPlans.status,
+      startDate: cicoPlans.startDate,
+      endDate: cicoPlans.endDate,
+      notes: cicoPlans.notes,
+      createdAt: cicoPlans.createdAt,
+      student: students,
+    })
+    .from(cicoPlans)
+    .innerJoin(students, eq(cicoPlans.studentId, students.id))
+    .where(eq(cicoPlans.id, id));
+    return plan;
+  }
+
+  async createCicoPlan(plan: InsertCicoPlan & { mentorId: string }): Promise<CicoPlan> {
+    const [newPlan] = await db.insert(cicoPlans).values(plan).returning();
+    return newPlan;
+  }
+
+  async updateCicoPlan(id: number, updates: Partial<CicoPlan>): Promise<CicoPlan> {
+    const [updated] = await db.update(cicoPlans).set(updates).where(eq(cicoPlans.id, id)).returning();
+    return updated;
+  }
+
+  async getCicoDailyReports(planId: number): Promise<CicoDailyReport[]> {
+    return await db.select()
+      .from(cicoDailyReports)
+      .where(eq(cicoDailyReports.planId, planId))
+      .orderBy(desc(cicoDailyReports.reportDate));
+  }
+
+  async createCicoDailyReport(report: InsertCicoDailyReport): Promise<CicoDailyReport> {
+    const scores = [report.period1Score, report.period2Score, report.period3Score, report.period4Score, report.period5Score, report.period6Score].filter(s => s !== null && s !== undefined) as number[];
+    const totalPoints = scores.reduce((a, b) => a + b, 0);
+    const maxPoints = scores.length * 3;
+    const percentScore = maxPoints > 0 ? Math.round((totalPoints / maxPoints) * 100) : 0;
+
+    const plan = await db.select().from(cicoPlans).where(eq(cicoPlans.id, report.planId)).limit(1);
+    const goalPercent = plan[0]?.goalPercent || 80;
+    const metGoal = percentScore >= goalPercent;
+
+    const [newReport] = await db.insert(cicoDailyReports).values({
+      ...report,
+      totalPoints,
+      maxPoints,
+      percentScore,
+      metGoal,
+    }).returning();
+    return newReport;
+  }
+
+  async updateCicoDailyReport(id: number, updates: Partial<CicoDailyReport>): Promise<CicoDailyReport> {
+    const [updated] = await db.update(cicoDailyReports).set(updates).where(eq(cicoDailyReports.id, id)).returning();
+    return updated;
   }
 
   // Aeries Config

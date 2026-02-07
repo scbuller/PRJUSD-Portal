@@ -42,6 +42,9 @@ export const pbisExpectationEnum = pgEnum('pbis_expectation', [
   'respect', 'responsibility', 'safety', 'kindness', 'perseverance', 'integrity'
 ]);
 
+// CICO plan status
+export const cicoStatusEnum = pgEnum('cico_status', ['active', 'completed', 'paused']);
+
 // Tables
 export const profiles = pgTable("profiles", {
   id: serial("id").primaryKey(),
@@ -115,6 +118,42 @@ export const positiveBehaviors = pgTable("positive_behaviors", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// CICO (Check-In/Check-Out) Plans - Tier 2 PBIS intervention
+export const cicoPlans = pgTable("cico_plans", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  mentorId: varchar("mentor_id").notNull(),
+  goalPercent: integer("goal_percent").notNull().default(80),
+  status: cicoStatusEnum("status").default('active').notNull(),
+  startDate: timestamp("start_date").defaultNow(),
+  endDate: timestamp("end_date"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// CICO Daily Progress Reports
+export const cicoDailyReports = pgTable("cico_daily_reports", {
+  id: serial("id").primaryKey(),
+  planId: integer("plan_id").notNull().references(() => cicoPlans.id),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  reportDate: timestamp("report_date").notNull(),
+  checkedIn: boolean("checked_in").default(false),
+  checkedOut: boolean("checked_out").default(false),
+  period1Score: integer("period_1_score"),
+  period2Score: integer("period_2_score"),
+  period3Score: integer("period_3_score"),
+  period4Score: integer("period_4_score"),
+  period5Score: integer("period_5_score"),
+  period6Score: integer("period_6_score"),
+  totalPoints: integer("total_points"),
+  maxPoints: integer("max_points").default(18),
+  percentScore: integer("percent_score"),
+  metGoal: boolean("met_goal"),
+  teacherNotes: text("teacher_notes"),
+  parentInitials: text("parent_initials"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const profilesRelations = relations(profiles, ({ one }) => ({
   user: one(users, { fields: [profiles.userId], references: [users.id] }),
@@ -124,6 +163,7 @@ export const studentsRelations = relations(students, ({ many }) => ({
   incidents: many(incidents),
   interventions: many(interventions),
   positiveBehaviors: many(positiveBehaviors),
+  cicoPlans: many(cicoPlans),
 }));
 
 export const incidentsRelations = relations(incidents, ({ one, many }) => ({
@@ -143,6 +183,17 @@ export const positiveBehaviorsRelations = relations(positiveBehaviors, ({ one })
   awardedByUser: one(users, { fields: [positiveBehaviors.awardedBy], references: [users.id] }),
 }));
 
+export const cicoPlansRelations = relations(cicoPlans, ({ one, many }) => ({
+  student: one(students, { fields: [cicoPlans.studentId], references: [students.id] }),
+  mentor: one(users, { fields: [cicoPlans.mentorId], references: [users.id] }),
+  dailyReports: many(cicoDailyReports),
+}));
+
+export const cicoDailyReportsRelations = relations(cicoDailyReports, ({ one }) => ({
+  plan: one(cicoPlans, { fields: [cicoDailyReports.planId], references: [cicoPlans.id] }),
+  student: one(students, { fields: [cicoDailyReports.studentId], references: [students.id] }),
+}));
+
 // Schemas
 export const insertAeriesConfigSchema = createInsertSchema(aeriesConfig).omit({ id: true, createdAt: true });
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
@@ -150,6 +201,8 @@ export const insertStudentSchema = createInsertSchema(students).omit({ id: true,
 export const insertIncidentSchema = createInsertSchema(incidents).omit({ id: true, createdAt: true, reporterId: true }); // reporterId handled by backend
 export const insertInterventionSchema = createInsertSchema(interventions).omit({ id: true, createdAt: true, staffId: true }); // staffId handled by backend
 export const insertPositiveBehaviorSchema = createInsertSchema(positiveBehaviors).omit({ id: true, createdAt: true, awardedBy: true }); // awardedBy handled by backend
+export const insertCicoPlanSchema = createInsertSchema(cicoPlans).omit({ id: true, createdAt: true, mentorId: true });
+export const insertCicoDailyReportSchema = createInsertSchema(cicoDailyReports).omit({ id: true, createdAt: true, totalPoints: true, maxPoints: true, percentScore: true, metGoal: true });
 
 // Types
 export type Profile = typeof profiles.$inferSelect;
@@ -164,8 +217,14 @@ export type AeriesConfig = typeof aeriesConfig.$inferSelect;
 export type InsertAeriesConfig = z.infer<typeof insertAeriesConfigSchema>;
 export type PositiveBehavior = typeof positiveBehaviors.$inferSelect;
 export type InsertPositiveBehavior = z.infer<typeof insertPositiveBehaviorSchema>;
+export type CicoPlan = typeof cicoPlans.$inferSelect;
+export type InsertCicoPlan = z.infer<typeof insertCicoPlanSchema>;
+export type CicoDailyReport = typeof cicoDailyReports.$inferSelect;
+export type InsertCicoDailyReport = z.infer<typeof insertCicoDailyReportSchema>;
 
 // Custom Types for API
 export type IncidentWithStudent = Incident & { student: Student; reporter?: { firstName: string | null; lastName: string | null } };
 export type InterventionWithDetails = Intervention & { student: Student; incident?: Incident; staff?: { firstName: string | null; lastName: string | null } };
 export type PositiveBehaviorWithStudent = PositiveBehavior & { student: Student };
+export type CicoPlanWithStudent = CicoPlan & { student: Student };
+export type CicoDailyReportWithPlan = CicoDailyReport & { student: Student };

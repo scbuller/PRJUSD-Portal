@@ -13,7 +13,8 @@ import {
   ClipboardList,
   Database,
   BarChart3,
-  Star
+  Star,
+  ClipboardCheck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,6 +69,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <NavItem href="/incidents" icon={ClipboardList} label="All Incidents" />
           <NavItem href="/students" icon={Users} label="Students" />
           <NavItem href="/positive-behaviors" icon={Star} label="PBIS Points" />
+          <NavItem href="/cico" icon={ClipboardCheck} label="CICO Tracking" />
           <NavItem href="/analytics" icon={BarChart3} label="SWIS Reports" />
           {isDistrict && <NavItem href="/aeries" icon={Database} label="Aeries SIS" />}
         </>
