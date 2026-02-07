@@ -13,7 +13,7 @@ export default function Landing() {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated && user) {
-      setLocation("/");
+      setLocation("/home");
     }
   }, [isLoading, isAuthenticated, user, setLocation]);
 
