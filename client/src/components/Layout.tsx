@@ -253,19 +253,32 @@ export function Layout({ children }: { children: ReactNode }) {
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-64 p-6">
-                <div className="flex flex-col h-full">
-                  <div className="mb-8">
-                    <h2 className="font-display font-bold text-xl mb-1">Menu</h2>
-                    <Separator />
+              <SheetContent side="left" className="w-72 p-0 flex flex-col h-full">
+                <div className="shrink-0 px-6 pt-6 pb-4">
+                  <div className="flex flex-col items-center gap-2 mb-3">
+                    <img src={logoFull} alt="Paso Robles Joint Unified School District" className="h-12 object-contain" />
+                    <p className="text-xs text-muted-foreground font-medium font-display">Campus Management Portal</p>
                   </div>
+                  <Separator />
+                </div>
+                <div className="flex-1 overflow-y-auto px-6 pb-2 min-h-0">
                   <Navigation />
-                  <div className="mt-auto pt-6 border-t border-border">
-                    <Button variant="ghost" className="w-full justify-start text-muted-foreground" onClick={() => logout()} data-testid="button-mobile-logout">
-                      <LogOut className="h-4 w-4 mr-2" />
-                      Log Out
-                    </Button>
+                </div>
+                <div className="shrink-0 px-6 py-4 border-t border-border bg-muted/30">
+                  <div className="flex items-center gap-3 mb-3">
+                    <Avatar className="h-9 w-9 border-2 border-background shadow-sm">
+                      <AvatarImage src={user?.profileImageUrl || undefined} />
+                      <AvatarFallback className="text-xs">{user?.firstName?.[0]}{user?.lastName?.[0]}</AvatarFallback>
+                    </Avatar>
+                    <div className="overflow-hidden">
+                      <p className="text-sm font-semibold truncate">{user?.firstName} {user?.lastName}</p>
+                      <p className="text-xs text-muted-foreground capitalize">{profile?.role || "User"}</p>
+                    </div>
                   </div>
+                  <Button variant="ghost" className="w-full justify-start text-muted-foreground" onClick={() => logout()} data-testid="button-mobile-logout">
+                    <LogOut className="h-4 w-4 mr-2" />
+                    Log Out
+                  </Button>
                 </div>
               </SheetContent>
             </Sheet>
