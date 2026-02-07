@@ -195,7 +195,7 @@ export default function SwisAnalytics() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground" data-testid="text-page-title">
-              SWIS Reports
+              Incident Reports
             </h1>
             <p className="text-muted-foreground mt-1">
               Analyze referral patterns using SWIS-style reports with drill-down filtering.

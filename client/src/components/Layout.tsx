@@ -78,7 +78,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <NavItem href="/positive-behaviors" icon={Star} label="PBIS Points" />
           <NavItem href="/cico" icon={ClipboardCheck} label="CICO Tracking" />
           <NavItem href="/alerts" icon={ShieldAlert} label="At-Risk Alerts" />
-          <NavItem href="/analytics" icon={BarChart3} label="SWIS Reports" />
+          <NavItem href="/analytics" icon={BarChart3} label="Incident Reports" />
           {isDistrict && <NavItem href="/aeries" icon={Database} label="Aeries SIS" />}
         </>
       )}
