@@ -5,6 +5,7 @@ import {
   cicoPlans, cicoDailyReports,
   hallPasses, noContactPairs, noContactAlerts, rewardsCatalog, rewardsRedemptions,
   selCheckins, attendanceRecords, announcements, events, eventCheckins,
+  getCalpadsFederalRaceCategory,
   type User, type UpsertUser, type Profile, type InsertProfile,
   type Student, type InsertStudent, type Incident, type InsertIncident,
   type Intervention, type InsertIntervention,
@@ -459,76 +460,118 @@ export class DatabaseStorage implements IStorage {
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-    const byEthnicityReferrals = await db
-      .select({ ethnicity: students.ethnicity, count: count() })
-      .from(incidents)
-      .innerJoin(students, eq(incidents.studentId, students.id))
-      .where(whereClause)
-      .groupBy(students.ethnicity);
+    const allStudents = await db.select({
+      id: students.id,
+      gender: students.gender,
+      grade: students.grade,
+      iepStatus: students.iepStatus,
+      hispanicLatino: students.hispanicLatino,
+      hispanicMissing: students.hispanicMissing,
+      raceCodes: students.raceCodes,
+      raceMissing: students.raceMissing,
+    }).from(students);
 
-    const byEthnicityStudents = await db
-      .select({ ethnicity: students.ethnicity, count: count() })
-      .from(students)
-      .groupBy(students.ethnicity);
+    const incidentRows = await db.select({
+      studentId: incidents.studentId,
+    }).from(incidents).where(whereClause);
 
-    const byGenderReferrals = await db
-      .select({ gender: students.gender, count: count() })
-      .from(incidents)
-      .innerJoin(students, eq(incidents.studentId, students.id))
-      .where(whereClause)
-      .groupBy(students.gender);
-
-    const byGenderStudents = await db
-      .select({ gender: students.gender, count: count() })
-      .from(students)
-      .groupBy(students.gender);
-
-    const byIepReferrals = await db
-      .select({ iepStatus: students.iepStatus, count: count() })
-      .from(incidents)
-      .innerJoin(students, eq(incidents.studentId, students.id))
-      .where(whereClause)
-      .groupBy(students.iepStatus);
-
-    const byIepStudents = await db
-      .select({ iepStatus: students.iepStatus, count: count() })
-      .from(students)
-      .groupBy(students.iepStatus);
-
-    const byGradeReferrals = await db
-      .select({ grade: students.grade, count: count() })
-      .from(incidents)
-      .innerJoin(students, eq(incidents.studentId, students.id))
-      .where(whereClause)
-      .groupBy(students.grade);
-
-    const byGradeStudents = await db
-      .select({ grade: students.grade, count: count() })
-      .from(students)
-      .groupBy(students.grade);
-
-    function buildEquityData<T extends string | number | boolean>(
-      referrals: { [key: string]: any; count: number | bigint }[],
-      studentCounts: { [key: string]: any; count: number | bigint }[],
-      key: string
-    ) {
-      const studentMap = new Map(studentCounts.map(s => [String(s[key]), Number(s.count)]));
-      return referrals.map(r => {
-        const sc = studentMap.get(String(r[key])) || 1;
-        return {
-          [key]: r[key],
-          referralCount: Number(r.count),
-          studentCount: sc,
-          rate: Math.round((Number(r.count) / sc) * 100) / 100,
-        };
-      }) as any;
+    const studentRaceCategory = new Map<number, string>();
+    for (const s of allStudents) {
+      studentRaceCategory.set(s.id, getCalpadsFederalRaceCategory(
+        s.hispanicLatino ?? false,
+        s.raceCodes ?? null,
+        s.raceMissing ?? false,
+        s.hispanicMissing ?? false
+      ));
     }
 
+    const ethnicityCategories = new Map<string, { referralCount: number; studentCount: number }>();
+    for (const s of allStudents) {
+      const cat = studentRaceCategory.get(s.id) || 'Decline to State';
+      const prev = ethnicityCategories.get(cat) || { referralCount: 0, studentCount: 0 };
+      prev.studentCount++;
+      ethnicityCategories.set(cat, prev);
+    }
+    for (const inc of incidentRows) {
+      const cat = studentRaceCategory.get(inc.studentId) || 'Decline to State';
+      const prev = ethnicityCategories.get(cat) || { referralCount: 0, studentCount: 0 };
+      prev.referralCount++;
+      ethnicityCategories.set(cat, prev);
+    }
+    const byEthnicity = Array.from(ethnicityCategories.entries()).map(([ethnicity, data]) => ({
+      ethnicity,
+      referralCount: data.referralCount,
+      studentCount: data.studentCount,
+      rate: data.studentCount > 0 ? Math.round((data.referralCount / data.studentCount) * 100) / 100 : 0,
+    }));
+
+    const genderCategories = new Map<string, { referralCount: number; studentCount: number }>();
+    for (const s of allStudents) {
+      const g = s.gender || 'not_specified';
+      const prev = genderCategories.get(g) || { referralCount: 0, studentCount: 0 };
+      prev.studentCount++;
+      genderCategories.set(g, prev);
+    }
+    for (const inc of incidentRows) {
+      const s = allStudents.find(st => st.id === inc.studentId);
+      const g = s?.gender || 'not_specified';
+      const prev = genderCategories.get(g) || { referralCount: 0, studentCount: 0 };
+      prev.referralCount++;
+      genderCategories.set(g, prev);
+    }
+    const byGender = Array.from(genderCategories.entries()).map(([gender, data]) => ({
+      gender,
+      referralCount: data.referralCount,
+      studentCount: data.studentCount,
+      rate: data.studentCount > 0 ? Math.round((data.referralCount / data.studentCount) * 100) / 100 : 0,
+    }));
+
+    const iepCategories = new Map<string, { referralCount: number; studentCount: number }>();
+    for (const s of allStudents) {
+      const iep = String(s.iepStatus ?? false);
+      const prev = iepCategories.get(iep) || { referralCount: 0, studentCount: 0 };
+      prev.studentCount++;
+      iepCategories.set(iep, prev);
+    }
+    for (const inc of incidentRows) {
+      const s = allStudents.find(st => st.id === inc.studentId);
+      const iep = String(s?.iepStatus ?? false);
+      const prev = iepCategories.get(iep) || { referralCount: 0, studentCount: 0 };
+      prev.referralCount++;
+      iepCategories.set(iep, prev);
+    }
+    const byIep = Array.from(iepCategories.entries()).map(([iepStatus, data]) => ({
+      iepStatus: iepStatus === 'true',
+      referralCount: data.referralCount,
+      studentCount: data.studentCount,
+      rate: data.studentCount > 0 ? Math.round((data.referralCount / data.studentCount) * 100) / 100 : 0,
+    }));
+
+    const gradeCategories = new Map<number, { referralCount: number; studentCount: number }>();
+    for (const s of allStudents) {
+      const prev = gradeCategories.get(s.grade) || { referralCount: 0, studentCount: 0 };
+      prev.studentCount++;
+      gradeCategories.set(s.grade, prev);
+    }
+    for (const inc of incidentRows) {
+      const s = allStudents.find(st => st.id === inc.studentId);
+      if (!s) continue;
+      const prev = gradeCategories.get(s.grade) || { referralCount: 0, studentCount: 0 };
+      prev.referralCount++;
+      gradeCategories.set(s.grade, prev);
+    }
+    const byGrade = Array.from(gradeCategories.entries()).map(([grade, data]) => ({
+      grade,
+      referralCount: data.referralCount,
+      studentCount: data.studentCount,
+      rate: data.studentCount > 0 ? Math.round((data.referralCount / data.studentCount) * 100) / 100 : 0,
+    }));
+
     return {
-      byEthnicity: buildEquityData(byEthnicityReferrals, byEthnicityStudents, 'ethnicity'),
-      byGender: buildEquityData(byGenderReferrals, byGenderStudents, 'gender'),
-      byIep: buildEquityData(byIepReferrals, byIepStudents, 'iepStatus'),
-      byGrade: buildEquityData(byGradeReferrals, byGradeStudents, 'grade'),
+      byEthnicity,
+      byGender,
+      byIep,
+      byGrade,
     };
   }
 

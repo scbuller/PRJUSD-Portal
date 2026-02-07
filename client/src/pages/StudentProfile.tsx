@@ -5,6 +5,7 @@ import { Layout } from "@/components/Layout";
 import { format } from "date-fns";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import type { Student, IncidentWithStudent, InterventionWithDetails } from "@shared/schema";
+import { CALPADS_RACE_CODES, getCalpadsFederalRaceCategory } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -174,7 +175,19 @@ export default function StudentProfile() {
                 <div className="flex flex-wrap gap-2">
                   <Badge variant="outline" data-testid="badge-grade">Grade {student.grade}</Badge>
                   <Badge variant="secondary" data-testid="badge-gender">{formatLabel(student.gender)}</Badge>
-                  <Badge variant="secondary" data-testid="badge-ethnicity">{formatLabel(student.ethnicity)}</Badge>
+                  <Badge variant="secondary" data-testid="badge-ethnicity">
+                    {getCalpadsFederalRaceCategory(
+                      student.hispanicLatino ?? false,
+                      student.raceCodes ?? null,
+                      student.raceMissing ?? false,
+                      student.hispanicMissing ?? false
+                    )}
+                  </Badge>
+                  {student.raceCodes && student.raceCodes.length > 0 && (
+                    <Badge variant="outline" data-testid="badge-race-detail">
+                      {student.raceCodes.map(c => CALPADS_RACE_CODES[c] || c).join(', ')}
+                    </Badge>
+                  )}
                   {student.iepStatus && (
                     <Badge variant="outline" className="border-blue-500/30 text-blue-700 dark:text-blue-400" data-testid="badge-iep">
                       IEP

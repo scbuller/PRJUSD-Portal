@@ -603,7 +603,7 @@ export default function SwisAnalytics() {
                       <TableBody>
                         {equityData.byEthnicity.map((row: any) => (
                           <TableRow key={row.ethnicity}>
-                            <TableCell className="font-medium">{formatLabel(row.ethnicity || 'not_specified')}</TableCell>
+                            <TableCell className="font-medium">{row.ethnicity || 'Not Specified'}</TableCell>
                             <TableCell className="text-right">{row.studentCount}</TableCell>
                             <TableCell className="text-right">{row.referralCount}</TableCell>
                             <TableCell className="text-right">

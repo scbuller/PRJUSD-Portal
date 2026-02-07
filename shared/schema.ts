@@ -37,6 +37,26 @@ export const ethnicityEnum = pgEnum('student_ethnicity', [
   'pacific_islander', 'white', 'two_or_more', 'decline_to_state', 'not_specified'
 ]);
 
+export const calpadRaceCodeEnum = pgEnum('calpads_race_code', [
+  '100',  // American Indian or Alaska Native
+  '201',  // Chinese
+  '202',  // Japanese
+  '203',  // Korean
+  '204',  // Vietnamese
+  '205',  // Asian Indian
+  '206',  // Laotian
+  '207',  // Cambodian
+  '208',  // Hmong
+  '299',  // Other Asian
+  '301',  // Native Hawaiian
+  '302',  // Guamanian
+  '303',  // Samoan
+  '399',  // Other Pacific Islander
+  '400',  // Filipino
+  '600',  // Black or African American
+  '700',  // White
+]);
+
 // Consequence tracking status
 export const consequenceStatusEnum = pgEnum('consequence_status', ['pending', 'in_progress', 'completed', 'cancelled']);
 
@@ -72,9 +92,14 @@ export const eventTypeEnum = pgEnum('event_type', ['assembly', 'flex_period', 'a
 // Tables
 export const profiles = pgTable("profiles", {
   id: serial("id").primaryKey(),
-  userId: varchar("user_id").notNull().unique(), // Link to users table
+  userId: varchar("user_id").notNull().unique(),
   role: userRoleEnum("role").default('teacher').notNull(),
   title: text("title"),
+  gender: genderEnum("gender").default('not_specified'),
+  hispanicLatino: boolean("hispanic_latino").default(false),
+  hispanicMissing: boolean("hispanic_missing").default(false),
+  raceCodes: text("race_codes").array(),
+  raceMissing: boolean("race_missing").default(false),
 });
 
 export const aeriesConfig = pgTable("aeries_config", {
@@ -94,6 +119,12 @@ export const students = pgTable("students", {
   grade: integer("grade").notNull(),
   gender: genderEnum("gender").default('not_specified'),
   ethnicity: ethnicityEnum("ethnicity").default('not_specified'),
+  hispanicLatino: boolean("hispanic_latino").default(false),
+  hispanicMissing: boolean("hispanic_missing").default(false),
+  raceCodes: text("race_codes").array(),
+  raceMissing: boolean("race_missing").default(false),
+  birthDate: text("birth_date"),
+  birthCountry: text("birth_country"),
   iepStatus: boolean("iep_status").default(false),
   elStatus: boolean("el_status").default(false),
   aeriesId: text("aeries_id"),
@@ -457,3 +488,50 @@ export type SelCheckinWithStudent = SelCheckin & { student: Student };
 export type AttendanceRecordWithStudent = AttendanceRecord & { student: Student };
 export type RewardsRedemptionWithDetails = RewardsRedemption & { student: Student; reward: RewardItem };
 export type EventWithCheckins = Event & { checkinCount?: number };
+
+export const CALPADS_RACE_CODES: Record<string, string> = {
+  '100': 'American Indian or Alaska Native',
+  '201': 'Chinese',
+  '202': 'Japanese',
+  '203': 'Korean',
+  '204': 'Vietnamese',
+  '205': 'Asian Indian',
+  '206': 'Laotian',
+  '207': 'Cambodian',
+  '208': 'Hmong',
+  '299': 'Other Asian',
+  '301': 'Native Hawaiian',
+  '302': 'Guamanian',
+  '303': 'Samoan',
+  '399': 'Other Pacific Islander',
+  '400': 'Filipino',
+  '600': 'Black or African American',
+  '700': 'White',
+};
+
+export const CALPADS_RACE_GROUPS: Record<string, string[]> = {
+  'American Indian or Alaska Native': ['100'],
+  'Asian': ['201', '202', '203', '204', '205', '206', '207', '208', '299'],
+  'Pacific Islander': ['301', '302', '303', '399'],
+  'Filipino': ['400'],
+  'Black or African American': ['600'],
+  'White': ['700'],
+};
+
+export function getCalpadsFederalRaceCategory(hispanicLatino: boolean, raceCodes: string[] | null, raceMissing: boolean, hispanicMissing: boolean): string {
+  if (hispanicLatino) return 'Hispanic or Latino';
+  if (hispanicMissing && raceMissing) return 'Decline to State';
+  if (raceMissing || !raceCodes || raceCodes.length === 0) return 'Decline to State';
+  const groups = new Set<string>();
+  for (const code of raceCodes) {
+    for (const [group, codes] of Object.entries(CALPADS_RACE_GROUPS)) {
+      if (codes.includes(code)) {
+        groups.add(group);
+        break;
+      }
+    }
+  }
+  if (groups.size === 0) return 'Decline to State';
+  if (groups.size > 1) return 'Two or More Races';
+  return Array.from(groups)[0];
+}

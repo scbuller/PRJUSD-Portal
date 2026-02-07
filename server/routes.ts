@@ -951,14 +951,14 @@ async function seedDatabase() {
   if (existingStudents.length === 0) {
     console.log("Seeding database with SWIS demo data...");
     
-    const s1 = await storage.createStudent({ firstName: "Alice", lastName: "Smith", studentId: "S1001", grade: 9, gender: "female", ethnicity: "white", iepStatus: false, elStatus: false });
-    const s2 = await storage.createStudent({ firstName: "Bob", lastName: "Jones", studentId: "S1002", grade: 10, gender: "male", ethnicity: "black_african_american", iepStatus: false, elStatus: false });
-    const s3 = await storage.createStudent({ firstName: "Charlie", lastName: "Brown", studentId: "S1003", grade: 8, gender: "male", ethnicity: "hispanic_latino", iepStatus: true, elStatus: true });
-    const s4 = await storage.createStudent({ firstName: "Diana", lastName: "Garcia", studentId: "S1004", grade: 9, gender: "female", ethnicity: "hispanic_latino", iepStatus: false, elStatus: false });
-    const s5 = await storage.createStudent({ firstName: "Ethan", lastName: "Lee", studentId: "S1005", grade: 11, gender: "male", ethnicity: "asian", iepStatus: false, elStatus: false });
-    const s6 = await storage.createStudent({ firstName: "Fatima", lastName: "Ahmed", studentId: "S1006", grade: 10, gender: "female", ethnicity: "two_or_more", iepStatus: true, elStatus: false });
-    const s7 = await storage.createStudent({ firstName: "George", lastName: "Williams", studentId: "S1007", grade: 8, gender: "male", ethnicity: "white", iepStatus: false, elStatus: false });
-    const s8 = await storage.createStudent({ firstName: "Hannah", lastName: "Nguyen", studentId: "S1008", grade: 12, gender: "female", ethnicity: "asian", iepStatus: false, elStatus: false });
+    const s1 = await storage.createStudent({ firstName: "Alice", lastName: "Smith", studentId: "S1001", grade: 9, gender: "female", ethnicity: "not_specified", hispanicLatino: false, raceCodes: ["700"], raceMissing: false, iepStatus: false, elStatus: false });
+    const s2 = await storage.createStudent({ firstName: "Bob", lastName: "Jones", studentId: "S1002", grade: 10, gender: "male", ethnicity: "not_specified", hispanicLatino: false, raceCodes: ["600"], raceMissing: false, iepStatus: false, elStatus: false });
+    const s3 = await storage.createStudent({ firstName: "Charlie", lastName: "Brown", studentId: "S1003", grade: 8, gender: "male", ethnicity: "not_specified", hispanicLatino: true, raceCodes: ["700"], raceMissing: false, iepStatus: true, elStatus: true });
+    const s4 = await storage.createStudent({ firstName: "Diana", lastName: "Garcia", studentId: "S1004", grade: 9, gender: "female", ethnicity: "not_specified", hispanicLatino: true, raceCodes: null, raceMissing: false, iepStatus: false, elStatus: false });
+    const s5 = await storage.createStudent({ firstName: "Ethan", lastName: "Lee", studentId: "S1005", grade: 11, gender: "male", ethnicity: "not_specified", hispanicLatino: false, raceCodes: ["204"], raceMissing: false, iepStatus: false, elStatus: false });
+    const s6 = await storage.createStudent({ firstName: "Fatima", lastName: "Ahmed", studentId: "S1006", grade: 10, gender: "female", ethnicity: "not_specified", hispanicLatino: false, raceCodes: ["600", "700"], raceMissing: false, iepStatus: true, elStatus: false });
+    const s7 = await storage.createStudent({ firstName: "George", lastName: "Williams", studentId: "S1007", grade: 8, gender: "male", ethnicity: "not_specified", hispanicLatino: false, raceCodes: ["700"], raceMissing: false, iepStatus: false, elStatus: false });
+    const s8 = await storage.createStudent({ firstName: "Hannah", lastName: "Nguyen", studentId: "S1008", grade: 12, gender: "female", ethnicity: "not_specified", hispanicLatino: false, raceCodes: ["204"], raceMissing: false, iepStatus: false, elStatus: false });
 
     // Seed incidents with SWIS-standard fields for demo analytics
     const demoReporterId = "demo-seed";
