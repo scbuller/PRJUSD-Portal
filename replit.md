@@ -11,6 +11,18 @@ PRJUSD Portal is a PBIS-aligned school safety and incident management platform d
 - **Drill-Down Filters**: Date range, behavior type, location, motivation, grade-level filtering across all reports
 - **Student Demographics**: Gender, ethnicity, IEP status, and EL status tracked for equity analysis
 
+### Campus Management Features
+- **Digital Hall Passes** (`/hall-passes`): Issue, monitor, and return digital hall passes with real-time elapsed time tracking, auto-refresh timer, and destination tracking
+- **No-Contact Safety** (`/no-contact`): Manage no-contact student pairs with automatic enforcement during hall pass issuance, conflict detection, and safety alerts
+- **PBIS Rewards Store** (`/rewards`): Catalog of redeemable rewards, point balance tracking (positive behaviors earned minus redemptions spent), and redemption management
+- **SEL Check-Ins** (`/sel-checkins`): Social-emotional wellness tracking with 5-level mood scale (great/good/okay/struggling/crisis), follow-up flagging, and daily mood overview
+- **Attendance Tracking** (`/attendance`): Period-by-period attendance recording with tardy tracking, excused/unexcused status, and daily attendance summaries
+- **Announcements** (`/announcements`): School-wide announcements with priority levels (low/normal/high/urgent), target grades, and expiration dates
+- **Event Check-Ins** (`/events`): Event management and student check-in tracking for assemblies, activities, field trips, and meetings
+- **Positive Behaviors** (`/positive-behaviors`): PBIS positive behavior recognition with point awards and leaderboard
+- **CICO Tracking** (`/cico`): Check-In/Check-Out Tier 2 intervention plans with daily reports and goal tracking
+- **At-Risk Alerts** (`/alerts`): Automated student risk identification based on referral patterns
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
@@ -44,8 +56,8 @@ Preferred communication style: Simple, everyday language.
 - **Database**: PostgreSQL via `node-postgres` (pg) driver
 - **ORM**: Drizzle ORM with PostgreSQL dialect
 - **Schema Management**: `drizzle-kit push` for schema migrations (no migration files needed for dev)
-- **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title), `students`, `incidents`, `interventions`, `aeries_config`
-- **Enums**: PostgreSQL enums for `user_role` (teacher/office/district_admin), `incident_type`, `intervention_type`, `incident_location`, `incident_motivation`, `admin_action`, `time_of_day`
+- **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title), `students`, `incidents`, `interventions`, `aeries_config`, `positive_behaviors`, `cico_plans`, `cico_daily_reports`, `hall_passes`, `no_contact_pairs`, `no_contact_alerts`, `rewards_catalog`, `rewards_redemptions`, `sel_checkins`, `attendance_records`, `announcements`, `events`, `event_checkins`
+- **Enums**: PostgreSQL enums for `user_role`, `incident_type`, `intervention_type`, `incident_location`, `incident_motivation`, `admin_action`, `time_of_day`, `pass_status`, `pass_destination`, `mood_scale`, `attendance_status`, `announcement_priority`, `event_type`, `consequence_status`, `pbis_expectation`, `cico_status`
 
 ### Authentication & Authorization
 - **Auth Provider**: Replit Auth via OpenID Connect (OIDC)
