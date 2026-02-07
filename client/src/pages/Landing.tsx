@@ -78,7 +78,7 @@ export default function Landing() {
                     <div key={i} className="h-8 w-8 rounded-full bg-slate-200 dark:bg-slate-700 border-2 border-background" />
                   ))}
                 </div>
-                <p>Trusted by educators across Paso Robles Joint Unified School District.</p>
+                <p>Built by the PRJUSD IT Department</p>
               </div>
             </motion.div>
 
