@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { ShieldCheck, BarChart3, Users } from "lucide-react";
 import { motion } from "framer-motion";
 import heroStudentsImg from "@assets/hero-students.png";
-import logoImg from "@assets/IT_LOGO_1770427546154.png";
+import logoIcon from "@assets/IT_LOGO_1770427546154.png";
+import logoFull from "@assets/PRJUSD_Window_Color_Tagline_1770432785873.png";
 
 export default function Landing() {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -25,7 +26,7 @@ export default function Landing() {
       <nav className="border-b border-border/50 backdrop-blur-md sticky top-0 z-50 bg-background/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <img src={logoImg} alt="PRJUSD Logo" className="h-10 w-10 object-contain" />
+            <img src={logoIcon} alt="PRJUSD Logo" className="h-10 w-10 object-contain" />
             <span className="font-display font-bold text-xl tracking-tight">PRJUSD Portal</span>
           </div>
           <a href="/api/login">
@@ -57,11 +58,11 @@ export default function Landing() {
               
               <div className="flex flex-col sm:flex-row gap-4">
                 <a href="/api/login">
-                  <Button size="xl" className="w-full sm:w-auto text-lg h-14 px-8 rounded-xl">
+                  <Button size="lg" className="w-full sm:w-auto text-lg px-8">
                     Get Started Now
                   </Button>
                 </a>
-                <Button size="xl" variant="outline" className="w-full sm:w-auto text-lg h-14 px-8 rounded-xl">
+                <Button size="lg" variant="outline" className="w-full sm:w-auto text-lg px-8">
                   Learn More
                 </Button>
               </div>
@@ -150,7 +151,8 @@ export default function Landing() {
       </main>
 
       <footer className="bg-card border-t border-border py-12">
-        <div className="max-w-7xl mx-auto px-4 text-center text-muted-foreground text-sm">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col items-center gap-4 text-muted-foreground text-sm">
+          <img src={logoFull} alt="Paso Robles Joint Unified School District" className="h-16 object-contain" />
           <p>&copy; {new Date().getFullYear()} PRJUSD Portal. All rights reserved.</p>
         </div>
       </footer>

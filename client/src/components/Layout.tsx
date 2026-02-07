@@ -2,7 +2,7 @@ import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/use-profile";
-import logoImg from "@assets/IT_LOGO_1770427546154.png";
+import logoIcon from "@assets/IT_LOGO_1770427546154.png";
 import {
   LayoutDashboard,
   FileText,
@@ -98,11 +98,11 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card shadow-sm fixed h-full z-30">
         <div className="p-6">
-          <div className="flex items-center gap-2 mb-8">
-            <img src={logoImg} alt="PRJUSD Logo" className="h-10 w-10 object-contain" />
+          <div className="flex items-center gap-3 mb-8">
+            <img src={logoIcon} alt="PRJUSD Logo" className="h-10 w-10 object-contain" />
             <div>
               <h1 className="font-display font-bold text-lg leading-tight">PRJUSD Portal</h1>
-              <p className="text-xs text-muted-foreground font-medium">Safe Schools Initiative</p>
+              <p className="text-xs text-muted-foreground font-medium">Campus Management</p>
             </div>
           </div>
           <Navigation />
@@ -134,7 +134,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="flex-1 md:ml-64 flex flex-col min-h-screen">
         <header className="md:hidden sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-md px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <img src={logoImg} alt="PRJUSD Logo" className="h-8 w-8 object-contain" />
+            <img src={logoIcon} alt="PRJUSD Logo" className="h-8 w-8 object-contain" />
             <h1 className="font-display font-bold">PRJUSD Portal</h1>
           </div>
           <Sheet>
