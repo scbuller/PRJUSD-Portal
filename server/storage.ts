@@ -35,7 +35,64 @@ import {
   type Device, type InsertDevice, type DeviceWithAssignee,
   type AupDocument, type InsertAupDocument, type AupDocumentWithSignatureCount,
   type AupSignature, type InsertAupSignature, type AupSignatureWithDetails,
-  type InsurancePlan, type InsertInsurancePlan, type InsurancePlanWithStudent
+  type InsurancePlan, type InsertInsurancePlan, type InsurancePlanWithStudent,
+  customRoles, itSites, itRooms, itUsers, assets,
+  assetCustomFieldDefinitions, assetCustomFieldValues, assetTimelineEvents,
+  assetFiles, assetLinks, assetSchedules, assetTagHistory, assetRoomHistory,
+  duplicateAssetTagLogs, assetEvents, itTickets, ticketApprovals, ticketFollowers,
+  ticketTimeline, ticketEmails, partsLabor, slaConfigs, fines, finePayments,
+  fineAdjustments, timeEntries, mileageEntries, auditSessions, auditScans,
+  auditLogs, syncConfigs, insurancePolicies, aupTemplates, itAupSignatures,
+  deviceAssignments, batchSessions, classroomLoaners, zoomMeetings,
+  zoomChatMessages, zoomPhoneLogs, itCalendarEvents, roomReservations,
+  complianceReviews, fundingRestrictions, userSupervisors, userSites, studentTeachers,
+  type CustomRole, type InsertCustomRole,
+  type ItSite, type InsertItSite,
+  type ItRoom, type InsertItRoom,
+  type ItUser, type InsertItUser,
+  type Asset, type InsertAsset,
+  type AssetCustomFieldDefinition, type InsertAssetCustomFieldDefinition,
+  type AssetCustomFieldValue, type InsertAssetCustomFieldValue,
+  type AssetTimelineEvent, type InsertAssetTimelineEvent,
+  type AssetFile, type InsertAssetFile,
+  type AssetLink, type InsertAssetLink,
+  type AssetSchedule, type InsertAssetSchedule,
+  type AssetTagHistoryEntry, type InsertAssetTagHistoryEntry,
+  type AssetRoomHistoryEntry, type InsertAssetRoomHistoryEntry,
+  type DuplicateAssetTagLog, type InsertDuplicateAssetTagLog,
+  type AssetEvent, type InsertAssetEvent,
+  type ItTicket, type InsertItTicket,
+  type TicketApproval, type InsertTicketApproval,
+  type TicketFollower, type InsertTicketFollower,
+  type TicketTimelineEntry, type InsertTicketTimelineEntry,
+  type TicketEmail, type InsertTicketEmail,
+  type PartsLaborEntry, type InsertPartsLaborEntry,
+  type SlaConfig, type InsertSlaConfig,
+  type Fine, type InsertFine,
+  type FinePayment, type InsertFinePayment,
+  type FineAdjustment, type InsertFineAdjustment,
+  type TimeEntry, type InsertTimeEntry,
+  type MileageEntry, type InsertMileageEntry,
+  type AuditSession, type InsertAuditSession,
+  type AuditScan, type InsertAuditScan,
+  type AuditLog, type InsertAuditLog,
+  type SyncConfig, type InsertSyncConfig,
+  type InsurancePolicy, type InsertInsurancePolicy,
+  type AupTemplate, type InsertAupTemplate,
+  type ItAupSignature, type InsertItAupSignature,
+  type DeviceAssignment, type InsertDeviceAssignment,
+  type BatchSession, type InsertBatchSession,
+  type ClassroomLoaner, type InsertClassroomLoaner,
+  type ZoomMeeting, type InsertZoomMeeting,
+  type ZoomChatMessage, type InsertZoomChatMessage,
+  type ZoomPhoneLog, type InsertZoomPhoneLog,
+  type ItCalendarEvent, type InsertItCalendarEvent,
+  type RoomReservation, type InsertRoomReservation,
+  type ComplianceReview, type InsertComplianceReview,
+  type FundingRestriction, type InsertFundingRestriction,
+  type UserSupervisor, type InsertUserSupervisor,
+  type UserSiteAssignment, type InsertUserSiteAssignment,
+  type StudentTeacher, type InsertStudentTeacher
 } from "@shared/schema";
 import { inArray } from "drizzle-orm";
 import { eq, desc, and, or, count, sql, gte, lte, lt, gt, sum } from "drizzle-orm";
@@ -276,6 +333,244 @@ export interface IStorage extends IAuthStorage {
   getInsurancePlansByStudent(studentId: number): Promise<InsurancePlan[]>;
   createInsurancePlan(plan: InsertInsurancePlan): Promise<InsurancePlan>;
   updateInsurancePlan(id: number, updates: Partial<InsurancePlan>): Promise<InsurancePlan>;
+
+  // === IT OPS HUB ===
+
+  // Custom Roles
+  getCustomRoles(): Promise<CustomRole[]>;
+  getCustomRole(id: number): Promise<CustomRole | undefined>;
+  createCustomRole(role: InsertCustomRole): Promise<CustomRole>;
+  updateCustomRole(id: number, updates: Partial<CustomRole>): Promise<CustomRole>;
+  deleteCustomRole(id: number): Promise<void>;
+
+  // IT Sites
+  getItSites(): Promise<ItSite[]>;
+  getItSite(id: number): Promise<ItSite | undefined>;
+  createItSite(site: InsertItSite): Promise<ItSite>;
+  updateItSite(id: number, updates: Partial<ItSite>): Promise<ItSite>;
+
+  // IT Rooms
+  getItRooms(siteId?: number): Promise<ItRoom[]>;
+  getItRoom(id: number): Promise<ItRoom | undefined>;
+  createItRoom(room: InsertItRoom): Promise<ItRoom>;
+  updateItRoom(id: number, updates: Partial<ItRoom>): Promise<ItRoom>;
+  deleteItRoom(id: number): Promise<void>;
+
+  // IT Users
+  getItUsers(): Promise<ItUser[]>;
+  getItUser(id: number): Promise<ItUser | undefined>;
+  getItUserByAuthId(authUserId: string): Promise<ItUser | undefined>;
+  createItUser(user: InsertItUser): Promise<ItUser>;
+  updateItUser(id: number, updates: Partial<ItUser>): Promise<ItUser>;
+
+  // Assets
+  getAssets(filters?: { siteId?: number; assetType?: string; status?: string }): Promise<Asset[]>;
+  getAsset(id: number): Promise<Asset | undefined>;
+  getAssetByTag(tag: string): Promise<Asset | undefined>;
+  getAssetBySerialNumber(serial: string): Promise<Asset | undefined>;
+  createAsset(asset: InsertAsset): Promise<Asset>;
+  updateAsset(id: number, updates: Partial<Asset>): Promise<Asset>;
+  getAssetsByRoom(roomId: number): Promise<Asset[]>;
+  getChildAssets(parentAssetId: number): Promise<Asset[]>;
+
+  // Asset Custom Fields
+  getAssetCustomFieldDefinitions(assetType?: string): Promise<AssetCustomFieldDefinition[]>;
+  createAssetCustomFieldDefinition(def: InsertAssetCustomFieldDefinition): Promise<AssetCustomFieldDefinition>;
+  updateAssetCustomFieldDefinition(id: number, updates: Partial<AssetCustomFieldDefinition>): Promise<AssetCustomFieldDefinition>;
+  deleteAssetCustomFieldDefinition(id: number): Promise<void>;
+  getAssetCustomFieldValues(assetId: number): Promise<AssetCustomFieldValue[]>;
+  upsertAssetCustomFieldValue(val: InsertAssetCustomFieldValue): Promise<AssetCustomFieldValue>;
+
+  // Asset Timeline
+  getAssetTimelineEvents(assetId: number): Promise<AssetTimelineEvent[]>;
+  createAssetTimelineEvent(event: InsertAssetTimelineEvent): Promise<AssetTimelineEvent>;
+
+  // Asset Files
+  getAssetFiles(assetId: number): Promise<AssetFile[]>;
+  createAssetFile(file: InsertAssetFile): Promise<AssetFile>;
+  deleteAssetFile(id: number): Promise<void>;
+
+  // Asset Links
+  getAssetLinks(assetId: number): Promise<AssetLink[]>;
+  createAssetLink(link: InsertAssetLink): Promise<AssetLink>;
+  deleteAssetLink(id: number): Promise<void>;
+
+  // Asset Schedules
+  getAssetSchedules(assetId?: number, assetType?: string): Promise<AssetSchedule[]>;
+  createAssetSchedule(schedule: InsertAssetSchedule): Promise<AssetSchedule>;
+  updateAssetSchedule(id: number, updates: Partial<AssetSchedule>): Promise<AssetSchedule>;
+  deleteAssetSchedule(id: number): Promise<void>;
+
+  // Asset Tag History
+  getAssetTagHistory(assetId: number): Promise<AssetTagHistoryEntry[]>;
+  createAssetTagHistoryEntry(entry: InsertAssetTagHistoryEntry): Promise<AssetTagHistoryEntry>;
+
+  // Asset Room History
+  getAssetRoomHistory(assetId: number): Promise<AssetRoomHistoryEntry[]>;
+  createAssetRoomHistoryEntry(entry: InsertAssetRoomHistoryEntry): Promise<AssetRoomHistoryEntry>;
+
+  // Duplicate Asset Tag Logs
+  getDuplicateAssetTagLogs(): Promise<DuplicateAssetTagLog[]>;
+  createDuplicateAssetTagLog(log: InsertDuplicateAssetTagLog): Promise<DuplicateAssetTagLog>;
+
+  // Asset Events
+  getAssetEvents(assetId: number): Promise<AssetEvent[]>;
+  createAssetEvent(event: InsertAssetEvent): Promise<AssetEvent>;
+
+  // IT Tickets
+  getItTickets(filters?: { status?: string; priority?: string; siteId?: number; assignedToUserId?: string; createdByUserId?: string }): Promise<ItTicket[]>;
+  getItTicket(id: number): Promise<ItTicket | undefined>;
+  createItTicket(ticket: InsertItTicket): Promise<ItTicket>;
+  updateItTicket(id: number, updates: Partial<ItTicket>): Promise<ItTicket>;
+
+  // Ticket Approvals
+  getTicketApprovals(ticketId?: number): Promise<TicketApproval[]>;
+  createTicketApproval(approval: InsertTicketApproval): Promise<TicketApproval>;
+  updateTicketApproval(id: number, updates: Partial<TicketApproval>): Promise<TicketApproval>;
+
+  // Ticket Followers
+  getTicketFollowers(ticketId: number): Promise<TicketFollower[]>;
+  createTicketFollower(follower: InsertTicketFollower): Promise<TicketFollower>;
+  deleteTicketFollower(id: number): Promise<void>;
+
+  // Ticket Timeline
+  getTicketTimeline(ticketId: number): Promise<TicketTimelineEntry[]>;
+  createTicketTimelineEntry(entry: InsertTicketTimelineEntry): Promise<TicketTimelineEntry>;
+
+  // Ticket Emails
+  getTicketEmails(ticketId: number): Promise<TicketEmail[]>;
+  createTicketEmail(email: InsertTicketEmail): Promise<TicketEmail>;
+
+  // Parts & Labor
+  getPartsLabor(ticketId: number): Promise<PartsLaborEntry[]>;
+  createPartsLaborEntry(entry: InsertPartsLaborEntry): Promise<PartsLaborEntry>;
+  deletePartsLaborEntry(id: number): Promise<void>;
+
+  // SLA Configs
+  getSlaConfigs(): Promise<SlaConfig[]>;
+  createSlaConfig(config: InsertSlaConfig): Promise<SlaConfig>;
+  updateSlaConfig(id: number, updates: Partial<SlaConfig>): Promise<SlaConfig>;
+  deleteSlaConfig(id: number): Promise<void>;
+
+  // Fines
+  getFines(filters?: { studentId?: number; siteId?: number; status?: string }): Promise<Fine[]>;
+  getFine(id: number): Promise<Fine | undefined>;
+  createFine(fine: InsertFine): Promise<Fine>;
+  updateFine(id: number, updates: Partial<Fine>): Promise<Fine>;
+
+  // Fine Payments
+  getFinePayments(fineId: number): Promise<FinePayment[]>;
+  createFinePayment(payment: InsertFinePayment): Promise<FinePayment>;
+
+  // Fine Adjustments
+  getFineAdjustments(fineId?: number, status?: string): Promise<FineAdjustment[]>;
+  createFineAdjustment(adjustment: InsertFineAdjustment): Promise<FineAdjustment>;
+  updateFineAdjustment(id: number, updates: Partial<FineAdjustment>): Promise<FineAdjustment>;
+
+  // Time Entries
+  getTimeEntries(filters?: { userId?: string; date?: string }): Promise<TimeEntry[]>;
+  createTimeEntry(entry: InsertTimeEntry): Promise<TimeEntry>;
+  deleteTimeEntry(id: number): Promise<void>;
+
+  // Mileage Entries
+  getMileageEntries(filters?: { userId?: string; date?: string }): Promise<MileageEntry[]>;
+  createMileageEntry(entry: InsertMileageEntry): Promise<MileageEntry>;
+  deleteMileageEntry(id: number): Promise<void>;
+
+  // Audit Sessions
+  getAuditSessions(filters?: { siteId?: number; status?: string }): Promise<AuditSession[]>;
+  getAuditSession(id: number): Promise<AuditSession | undefined>;
+  createAuditSession(session: InsertAuditSession): Promise<AuditSession>;
+  updateAuditSession(id: number, updates: Partial<AuditSession>): Promise<AuditSession>;
+
+  // Audit Scans
+  getAuditScans(sessionId: number): Promise<AuditScan[]>;
+  createAuditScan(scan: InsertAuditScan): Promise<AuditScan>;
+
+  // Audit Logs
+  getAuditLogs(filters?: { entityType?: string; performedById?: string }): Promise<AuditLog[]>;
+  createAuditLog(log: InsertAuditLog): Promise<AuditLog>;
+
+  // Sync Configs
+  getSyncConfigs(): Promise<SyncConfig[]>;
+  getSyncConfigByProvider(provider: string): Promise<SyncConfig | undefined>;
+  updateSyncConfig(id: number, updates: Partial<SyncConfig>): Promise<SyncConfig>;
+  createSyncConfig(config: InsertSyncConfig): Promise<SyncConfig>;
+
+  // Insurance Policies (IT Ops enhanced)
+  getInsurancePolicies(filters?: { studentId?: number; siteId?: number; status?: string }): Promise<InsurancePolicy[]>;
+  getInsurancePolicy(id: number): Promise<InsurancePolicy | undefined>;
+  createInsurancePolicy(policy: InsertInsurancePolicy): Promise<InsurancePolicy>;
+  updateInsurancePolicy(id: number, updates: Partial<InsurancePolicy>): Promise<InsurancePolicy>;
+
+  // AUP Templates
+  getAupTemplates(activeOnly?: boolean): Promise<AupTemplate[]>;
+  getAupTemplate(id: number): Promise<AupTemplate | undefined>;
+  createAupTemplate(template: InsertAupTemplate): Promise<AupTemplate>;
+  updateAupTemplate(id: number, updates: Partial<AupTemplate>): Promise<AupTemplate>;
+
+  // IT AUP Signatures
+  getItAupSignatures(filters?: { studentId?: number; schoolYear?: string }): Promise<ItAupSignature[]>;
+  createItAupSignature(sig: InsertItAupSignature): Promise<ItAupSignature>;
+  updateItAupSignature(id: number, updates: Partial<ItAupSignature>): Promise<ItAupSignature>;
+
+  // Device Assignments
+  getDeviceAssignments(filters?: { deviceId?: number; studentId?: number; userId?: string; includeDeleted?: boolean }): Promise<DeviceAssignment[]>;
+  createDeviceAssignment(assignment: InsertDeviceAssignment): Promise<DeviceAssignment>;
+  softDeleteDeviceAssignment(id: number, deletedByUserId: string, reason: string): Promise<DeviceAssignment>;
+  getActiveDeviceAssignment(deviceId: number): Promise<DeviceAssignment | undefined>;
+  closeDeviceAssignment(id: number, returnedByUserId: string): Promise<DeviceAssignment>;
+
+  // Batch Sessions
+  getBatchSessions(): Promise<BatchSession[]>;
+  getBatchSession(id: number): Promise<BatchSession | undefined>;
+  createBatchSession(session: InsertBatchSession): Promise<BatchSession>;
+  updateBatchSession(id: number, updates: Partial<BatchSession>): Promise<BatchSession>;
+
+  // Classroom Loaners
+  getClassroomLoaners(filters?: { teacherUserId?: string; siteId?: number; status?: string }): Promise<ClassroomLoaner[]>;
+  createClassroomLoaner(loaner: InsertClassroomLoaner): Promise<ClassroomLoaner>;
+  updateClassroomLoaner(id: number, updates: Partial<ClassroomLoaner>): Promise<ClassroomLoaner>;
+
+  // Zoom Meetings
+  getZoomMeetings(): Promise<ZoomMeeting[]>;
+  createZoomMeeting(meeting: InsertZoomMeeting): Promise<ZoomMeeting>;
+
+  // Zoom Chat Messages
+  getZoomChatMessages(channelName?: string): Promise<ZoomChatMessage[]>;
+  createZoomChatMessage(message: InsertZoomChatMessage): Promise<ZoomChatMessage>;
+
+  // Zoom Phone Logs
+  getZoomPhoneLogs(): Promise<ZoomPhoneLog[]>;
+  createZoomPhoneLog(log: InsertZoomPhoneLog): Promise<ZoomPhoneLog>;
+
+  // IT Calendar Events
+  getItCalendarEvents(filters?: { calendarType?: string; siteId?: number }): Promise<ItCalendarEvent[]>;
+  createItCalendarEvent(event: InsertItCalendarEvent): Promise<ItCalendarEvent>;
+
+  // Room Reservations
+  getRoomReservations(filters?: { siteId?: number; roomId?: number }): Promise<RoomReservation[]>;
+  createRoomReservation(reservation: InsertRoomReservation): Promise<RoomReservation>;
+  deleteRoomReservation(id: number): Promise<void>;
+
+  // Compliance Reviews
+  getComplianceReviews(filters?: { status?: string; assetId?: number }): Promise<ComplianceReview[]>;
+  getComplianceReview(id: number): Promise<ComplianceReview | undefined>;
+  createComplianceReview(review: InsertComplianceReview): Promise<ComplianceReview>;
+  updateComplianceReview(id: number, updates: Partial<ComplianceReview>): Promise<ComplianceReview>;
+
+  // Funding Restrictions
+  getFundingRestrictions(assetId?: number): Promise<FundingRestriction[]>;
+  createFundingRestriction(restriction: InsertFundingRestriction): Promise<FundingRestriction>;
+  deleteFundingRestriction(id: number): Promise<void>;
+
+  // Junction Tables
+  getUserSupervisors(userId: number): Promise<UserSupervisor[]>;
+  setUserSupervisors(userId: number, supervisorIds: number[]): Promise<void>;
+  getUserSites(userId: number): Promise<UserSiteAssignment[]>;
+  setUserSites(userId: number, siteIds: number[]): Promise<void>;
+  getStudentTeachers(studentId: number): Promise<StudentTeacher[]>;
+  setStudentTeachers(studentId: number, teacherIds: number[]): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2115,6 +2410,882 @@ export class DatabaseStorage implements IStorage {
   async updateInsurancePlan(id: number, updates: Partial<InsurancePlan>): Promise<InsurancePlan> {
     const [updated] = await db.update(insurancePlans).set(updates).where(eq(insurancePlans.id, id)).returning();
     return updated;
+  }
+
+  // === IT OPS HUB ===
+
+  // Custom Roles
+  async getCustomRoles(): Promise<CustomRole[]> {
+    return await db.select().from(customRoles).orderBy(customRoles.name);
+  }
+
+  async getCustomRole(id: number): Promise<CustomRole | undefined> {
+    const [role] = await db.select().from(customRoles).where(eq(customRoles.id, id));
+    return role;
+  }
+
+  async createCustomRole(role: InsertCustomRole): Promise<CustomRole> {
+    const [newRole] = await db.insert(customRoles).values(role).returning();
+    return newRole;
+  }
+
+  async updateCustomRole(id: number, updates: Partial<CustomRole>): Promise<CustomRole> {
+    const [updated] = await db.update(customRoles).set(updates).where(eq(customRoles.id, id)).returning();
+    return updated;
+  }
+
+  async deleteCustomRole(id: number): Promise<void> {
+    await db.delete(customRoles).where(eq(customRoles.id, id));
+  }
+
+  // IT Sites
+  async getItSites(): Promise<ItSite[]> {
+    return await db.select().from(itSites).orderBy(itSites.name);
+  }
+
+  async getItSite(id: number): Promise<ItSite | undefined> {
+    const [site] = await db.select().from(itSites).where(eq(itSites.id, id));
+    return site;
+  }
+
+  async createItSite(site: InsertItSite): Promise<ItSite> {
+    const [newSite] = await db.insert(itSites).values(site).returning();
+    return newSite;
+  }
+
+  async updateItSite(id: number, updates: Partial<ItSite>): Promise<ItSite> {
+    const [updated] = await db.update(itSites).set(updates).where(eq(itSites.id, id)).returning();
+    return updated;
+  }
+
+  // IT Rooms
+  async getItRooms(siteId?: number): Promise<ItRoom[]> {
+    if (siteId) {
+      return await db.select().from(itRooms).where(eq(itRooms.siteId, siteId)).orderBy(itRooms.name);
+    }
+    return await db.select().from(itRooms).orderBy(itRooms.name);
+  }
+
+  async getItRoom(id: number): Promise<ItRoom | undefined> {
+    const [room] = await db.select().from(itRooms).where(eq(itRooms.id, id));
+    return room;
+  }
+
+  async createItRoom(room: InsertItRoom): Promise<ItRoom> {
+    const [newRoom] = await db.insert(itRooms).values(room).returning();
+    return newRoom;
+  }
+
+  async updateItRoom(id: number, updates: Partial<ItRoom>): Promise<ItRoom> {
+    const [updated] = await db.update(itRooms).set(updates).where(eq(itRooms.id, id)).returning();
+    return updated;
+  }
+
+  async deleteItRoom(id: number): Promise<void> {
+    await db.delete(itRooms).where(eq(itRooms.id, id));
+  }
+
+  // IT Users
+  async getItUsers(): Promise<ItUser[]> {
+    return await db.select().from(itUsers).orderBy(itUsers.displayName);
+  }
+
+  async getItUser(id: number): Promise<ItUser | undefined> {
+    const [user] = await db.select().from(itUsers).where(eq(itUsers.id, id));
+    return user;
+  }
+
+  async getItUserByAuthId(authUserId: string): Promise<ItUser | undefined> {
+    const [user] = await db.select().from(itUsers).where(eq(itUsers.authUserId, authUserId));
+    return user;
+  }
+
+  async createItUser(user: InsertItUser): Promise<ItUser> {
+    const [newUser] = await db.insert(itUsers).values(user).returning();
+    return newUser;
+  }
+
+  async updateItUser(id: number, updates: Partial<ItUser>): Promise<ItUser> {
+    const [updated] = await db.update(itUsers).set(updates).where(eq(itUsers.id, id)).returning();
+    return updated;
+  }
+
+  // Assets
+  async getAssets(filters?: { siteId?: number; assetType?: string; status?: string }): Promise<Asset[]> {
+    const conditions = [];
+    if (filters?.siteId) conditions.push(eq(assets.siteId, filters.siteId));
+    if (filters?.assetType) conditions.push(eq(assets.assetType, filters.assetType));
+    if (filters?.status) conditions.push(eq(assets.status, filters.status));
+    return await db.select().from(assets)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(assets.createdAt));
+  }
+
+  async getAsset(id: number): Promise<Asset | undefined> {
+    const [asset] = await db.select().from(assets).where(eq(assets.id, id));
+    return asset;
+  }
+
+  async getAssetByTag(tag: string): Promise<Asset | undefined> {
+    const [asset] = await db.select().from(assets).where(eq(assets.assetTag, tag));
+    return asset;
+  }
+
+  async getAssetBySerialNumber(serial: string): Promise<Asset | undefined> {
+    const [asset] = await db.select().from(assets).where(eq(assets.serialNumber, serial));
+    return asset;
+  }
+
+  async createAsset(asset: InsertAsset): Promise<Asset> {
+    const [newAsset] = await db.insert(assets).values(asset).returning();
+    return newAsset;
+  }
+
+  async updateAsset(id: number, updates: Partial<Asset>): Promise<Asset> {
+    const [updated] = await db.update(assets).set(updates).where(eq(assets.id, id)).returning();
+    return updated;
+  }
+
+  async getAssetsByRoom(roomId: number): Promise<Asset[]> {
+    return await db.select().from(assets).where(eq(assets.currentRoomId, roomId));
+  }
+
+  async getChildAssets(parentAssetId: number): Promise<Asset[]> {
+    return await db.select().from(assets).where(eq(assets.parentAssetId, parentAssetId));
+  }
+
+  // Asset Custom Fields
+  async getAssetCustomFieldDefinitions(assetType?: string): Promise<AssetCustomFieldDefinition[]> {
+    if (assetType) {
+      return await db.select().from(assetCustomFieldDefinitions)
+        .where(eq(assetCustomFieldDefinitions.assetType, assetType))
+        .orderBy(assetCustomFieldDefinitions.sortOrder);
+    }
+    return await db.select().from(assetCustomFieldDefinitions).orderBy(assetCustomFieldDefinitions.sortOrder);
+  }
+
+  async createAssetCustomFieldDefinition(def: InsertAssetCustomFieldDefinition): Promise<AssetCustomFieldDefinition> {
+    const [newDef] = await db.insert(assetCustomFieldDefinitions).values(def).returning();
+    return newDef;
+  }
+
+  async updateAssetCustomFieldDefinition(id: number, updates: Partial<AssetCustomFieldDefinition>): Promise<AssetCustomFieldDefinition> {
+    const [updated] = await db.update(assetCustomFieldDefinitions).set(updates).where(eq(assetCustomFieldDefinitions.id, id)).returning();
+    return updated;
+  }
+
+  async deleteAssetCustomFieldDefinition(id: number): Promise<void> {
+    await db.delete(assetCustomFieldDefinitions).where(eq(assetCustomFieldDefinitions.id, id));
+  }
+
+  async getAssetCustomFieldValues(assetId: number): Promise<AssetCustomFieldValue[]> {
+    return await db.select().from(assetCustomFieldValues).where(eq(assetCustomFieldValues.assetId, assetId));
+  }
+
+  async upsertAssetCustomFieldValue(val: InsertAssetCustomFieldValue): Promise<AssetCustomFieldValue> {
+    const [result] = await db.insert(assetCustomFieldValues).values(val)
+      .onConflictDoUpdate({
+        target: [assetCustomFieldValues.assetId, assetCustomFieldValues.fieldDefinitionId],
+        set: { value: val.value, updatedAt: new Date() },
+      })
+      .returning();
+    return result;
+  }
+
+  // Asset Timeline
+  async getAssetTimelineEvents(assetId: number): Promise<AssetTimelineEvent[]> {
+    return await db.select().from(assetTimelineEvents)
+      .where(eq(assetTimelineEvents.assetId, assetId))
+      .orderBy(desc(assetTimelineEvents.createdAt));
+  }
+
+  async createAssetTimelineEvent(event: InsertAssetTimelineEvent): Promise<AssetTimelineEvent> {
+    const [newEvent] = await db.insert(assetTimelineEvents).values(event).returning();
+    return newEvent;
+  }
+
+  // Asset Files
+  async getAssetFiles(assetId: number): Promise<AssetFile[]> {
+    return await db.select().from(assetFiles).where(eq(assetFiles.assetId, assetId)).orderBy(desc(assetFiles.createdAt));
+  }
+
+  async createAssetFile(file: InsertAssetFile): Promise<AssetFile> {
+    const [newFile] = await db.insert(assetFiles).values(file).returning();
+    return newFile;
+  }
+
+  async deleteAssetFile(id: number): Promise<void> {
+    await db.delete(assetFiles).where(eq(assetFiles.id, id));
+  }
+
+  // Asset Links
+  async getAssetLinks(assetId: number): Promise<AssetLink[]> {
+    return await db.select().from(assetLinks)
+      .where(or(eq(assetLinks.parentAssetId, assetId), eq(assetLinks.childAssetId, assetId)));
+  }
+
+  async createAssetLink(link: InsertAssetLink): Promise<AssetLink> {
+    const [newLink] = await db.insert(assetLinks).values(link).returning();
+    return newLink;
+  }
+
+  async deleteAssetLink(id: number): Promise<void> {
+    await db.delete(assetLinks).where(eq(assetLinks.id, id));
+  }
+
+  // Asset Schedules
+  async getAssetSchedules(assetId?: number, assetType?: string): Promise<AssetSchedule[]> {
+    const conditions = [];
+    if (assetId) conditions.push(eq(assetSchedules.assetId, assetId));
+    if (assetType) conditions.push(eq(assetSchedules.assetType, assetType));
+    return await db.select().from(assetSchedules)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(assetSchedules.nextRunAt);
+  }
+
+  async createAssetSchedule(schedule: InsertAssetSchedule): Promise<AssetSchedule> {
+    const [newSchedule] = await db.insert(assetSchedules).values(schedule).returning();
+    return newSchedule;
+  }
+
+  async updateAssetSchedule(id: number, updates: Partial<AssetSchedule>): Promise<AssetSchedule> {
+    const [updated] = await db.update(assetSchedules).set(updates).where(eq(assetSchedules.id, id)).returning();
+    return updated;
+  }
+
+  async deleteAssetSchedule(id: number): Promise<void> {
+    await db.delete(assetSchedules).where(eq(assetSchedules.id, id));
+  }
+
+  // Asset Tag History
+  async getAssetTagHistory(assetId: number): Promise<AssetTagHistoryEntry[]> {
+    return await db.select().from(assetTagHistory)
+      .where(eq(assetTagHistory.assetId, assetId))
+      .orderBy(desc(assetTagHistory.createdAt));
+  }
+
+  async createAssetTagHistoryEntry(entry: InsertAssetTagHistoryEntry): Promise<AssetTagHistoryEntry> {
+    const [newEntry] = await db.insert(assetTagHistory).values(entry).returning();
+    return newEntry;
+  }
+
+  // Asset Room History
+  async getAssetRoomHistory(assetId: number): Promise<AssetRoomHistoryEntry[]> {
+    return await db.select().from(assetRoomHistory)
+      .where(eq(assetRoomHistory.assetId, assetId))
+      .orderBy(desc(assetRoomHistory.createdAt));
+  }
+
+  async createAssetRoomHistoryEntry(entry: InsertAssetRoomHistoryEntry): Promise<AssetRoomHistoryEntry> {
+    const [newEntry] = await db.insert(assetRoomHistory).values(entry).returning();
+    return newEntry;
+  }
+
+  // Duplicate Asset Tag Logs
+  async getDuplicateAssetTagLogs(): Promise<DuplicateAssetTagLog[]> {
+    return await db.select().from(duplicateAssetTagLogs).orderBy(desc(duplicateAssetTagLogs.createdAt));
+  }
+
+  async createDuplicateAssetTagLog(log: InsertDuplicateAssetTagLog): Promise<DuplicateAssetTagLog> {
+    const [newLog] = await db.insert(duplicateAssetTagLogs).values(log).returning();
+    return newLog;
+  }
+
+  // Asset Events
+  async getAssetEvents(assetId: number): Promise<AssetEvent[]> {
+    return await db.select().from(assetEvents)
+      .where(eq(assetEvents.assetId, assetId))
+      .orderBy(desc(assetEvents.createdAt));
+  }
+
+  async createAssetEvent(event: InsertAssetEvent): Promise<AssetEvent> {
+    const [newEvent] = await db.insert(assetEvents).values(event).returning();
+    return newEvent;
+  }
+
+  // IT Tickets
+  async getItTickets(filters?: { status?: string; priority?: string; siteId?: number; assignedToUserId?: string; createdByUserId?: string }): Promise<ItTicket[]> {
+    const conditions = [];
+    if (filters?.status) conditions.push(eq(itTickets.status, filters.status));
+    if (filters?.priority) conditions.push(eq(itTickets.priority, filters.priority));
+    if (filters?.siteId) conditions.push(eq(itTickets.siteId, filters.siteId));
+    if (filters?.assignedToUserId) conditions.push(eq(itTickets.assignedToUserId, filters.assignedToUserId));
+    if (filters?.createdByUserId) conditions.push(eq(itTickets.createdByUserId, filters.createdByUserId));
+    return await db.select().from(itTickets)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(itTickets.createdAt));
+  }
+
+  async getItTicket(id: number): Promise<ItTicket | undefined> {
+    const [ticket] = await db.select().from(itTickets).where(eq(itTickets.id, id));
+    return ticket;
+  }
+
+  async createItTicket(ticket: InsertItTicket): Promise<ItTicket> {
+    const [newTicket] = await db.insert(itTickets).values(ticket).returning();
+    return newTicket;
+  }
+
+  async updateItTicket(id: number, updates: Partial<ItTicket>): Promise<ItTicket> {
+    const [updated] = await db.update(itTickets).set(updates).where(eq(itTickets.id, id)).returning();
+    return updated;
+  }
+
+  // Ticket Approvals
+  async getTicketApprovals(ticketId?: number): Promise<TicketApproval[]> {
+    if (ticketId) {
+      return await db.select().from(ticketApprovals).where(eq(ticketApprovals.ticketId, ticketId));
+    }
+    return await db.select().from(ticketApprovals);
+  }
+
+  async createTicketApproval(approval: InsertTicketApproval): Promise<TicketApproval> {
+    const [newApproval] = await db.insert(ticketApprovals).values(approval).returning();
+    return newApproval;
+  }
+
+  async updateTicketApproval(id: number, updates: Partial<TicketApproval>): Promise<TicketApproval> {
+    const [updated] = await db.update(ticketApprovals).set(updates).where(eq(ticketApprovals.id, id)).returning();
+    return updated;
+  }
+
+  // Ticket Followers
+  async getTicketFollowers(ticketId: number): Promise<TicketFollower[]> {
+    return await db.select().from(ticketFollowers).where(eq(ticketFollowers.ticketId, ticketId));
+  }
+
+  async createTicketFollower(follower: InsertTicketFollower): Promise<TicketFollower> {
+    const [newFollower] = await db.insert(ticketFollowers).values(follower).returning();
+    return newFollower;
+  }
+
+  async deleteTicketFollower(id: number): Promise<void> {
+    await db.delete(ticketFollowers).where(eq(ticketFollowers.id, id));
+  }
+
+  // Ticket Timeline
+  async getTicketTimeline(ticketId: number): Promise<TicketTimelineEntry[]> {
+    return await db.select().from(ticketTimeline)
+      .where(eq(ticketTimeline.ticketId, ticketId))
+      .orderBy(desc(ticketTimeline.createdAt));
+  }
+
+  async createTicketTimelineEntry(entry: InsertTicketTimelineEntry): Promise<TicketTimelineEntry> {
+    const [newEntry] = await db.insert(ticketTimeline).values(entry).returning();
+    return newEntry;
+  }
+
+  // Ticket Emails
+  async getTicketEmails(ticketId: number): Promise<TicketEmail[]> {
+    return await db.select().from(ticketEmails)
+      .where(eq(ticketEmails.ticketId, ticketId))
+      .orderBy(desc(ticketEmails.createdAt));
+  }
+
+  async createTicketEmail(email: InsertTicketEmail): Promise<TicketEmail> {
+    const [newEmail] = await db.insert(ticketEmails).values(email).returning();
+    return newEmail;
+  }
+
+  // Parts & Labor
+  async getPartsLabor(ticketId: number): Promise<PartsLaborEntry[]> {
+    return await db.select().from(partsLabor).where(eq(partsLabor.ticketId, ticketId));
+  }
+
+  async createPartsLaborEntry(entry: InsertPartsLaborEntry): Promise<PartsLaborEntry> {
+    const [newEntry] = await db.insert(partsLabor).values(entry).returning();
+    return newEntry;
+  }
+
+  async deletePartsLaborEntry(id: number): Promise<void> {
+    await db.delete(partsLabor).where(eq(partsLabor.id, id));
+  }
+
+  // SLA Configs
+  async getSlaConfigs(): Promise<SlaConfig[]> {
+    return await db.select().from(slaConfigs);
+  }
+
+  async createSlaConfig(config: InsertSlaConfig): Promise<SlaConfig> {
+    const [newConfig] = await db.insert(slaConfigs).values(config).returning();
+    return newConfig;
+  }
+
+  async updateSlaConfig(id: number, updates: Partial<SlaConfig>): Promise<SlaConfig> {
+    const [updated] = await db.update(slaConfigs).set(updates).where(eq(slaConfigs.id, id)).returning();
+    return updated;
+  }
+
+  async deleteSlaConfig(id: number): Promise<void> {
+    await db.delete(slaConfigs).where(eq(slaConfigs.id, id));
+  }
+
+  // Fines
+  async getFines(filters?: { studentId?: number; siteId?: number; status?: string }): Promise<Fine[]> {
+    const conditions = [];
+    if (filters?.studentId) conditions.push(eq(fines.studentId, filters.studentId));
+    if (filters?.siteId) conditions.push(eq(fines.siteId, filters.siteId));
+    if (filters?.status) conditions.push(eq(fines.status, filters.status));
+    return await db.select().from(fines)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(fines.createdAt));
+  }
+
+  async getFine(id: number): Promise<Fine | undefined> {
+    const [fine] = await db.select().from(fines).where(eq(fines.id, id));
+    return fine;
+  }
+
+  async createFine(fine: InsertFine): Promise<Fine> {
+    const [newFine] = await db.insert(fines).values(fine).returning();
+    return newFine;
+  }
+
+  async updateFine(id: number, updates: Partial<Fine>): Promise<Fine> {
+    const [updated] = await db.update(fines).set(updates).where(eq(fines.id, id)).returning();
+    return updated;
+  }
+
+  // Fine Payments
+  async getFinePayments(fineId: number): Promise<FinePayment[]> {
+    return await db.select().from(finePayments).where(eq(finePayments.fineId, fineId)).orderBy(desc(finePayments.createdAt));
+  }
+
+  async createFinePayment(payment: InsertFinePayment): Promise<FinePayment> {
+    const [newPayment] = await db.insert(finePayments).values(payment).returning();
+    return newPayment;
+  }
+
+  // Fine Adjustments
+  async getFineAdjustments(fineId?: number, status?: string): Promise<FineAdjustment[]> {
+    const conditions = [];
+    if (fineId) conditions.push(eq(fineAdjustments.fineId, fineId));
+    if (status) conditions.push(eq(fineAdjustments.status, status));
+    return await db.select().from(fineAdjustments)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(fineAdjustments.createdAt));
+  }
+
+  async createFineAdjustment(adjustment: InsertFineAdjustment): Promise<FineAdjustment> {
+    const [newAdj] = await db.insert(fineAdjustments).values(adjustment).returning();
+    return newAdj;
+  }
+
+  async updateFineAdjustment(id: number, updates: Partial<FineAdjustment>): Promise<FineAdjustment> {
+    const [updated] = await db.update(fineAdjustments).set(updates).where(eq(fineAdjustments.id, id)).returning();
+    return updated;
+  }
+
+  // Time Entries
+  async getTimeEntries(filters?: { userId?: string; date?: string }): Promise<TimeEntry[]> {
+    const conditions = [];
+    if (filters?.userId) conditions.push(eq(timeEntries.userId, filters.userId));
+    if (filters?.date) conditions.push(eq(timeEntries.date, filters.date));
+    return await db.select().from(timeEntries)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(timeEntries.createdAt));
+  }
+
+  async createTimeEntry(entry: InsertTimeEntry): Promise<TimeEntry> {
+    const [newEntry] = await db.insert(timeEntries).values(entry).returning();
+    return newEntry;
+  }
+
+  async deleteTimeEntry(id: number): Promise<void> {
+    await db.delete(timeEntries).where(eq(timeEntries.id, id));
+  }
+
+  // Mileage Entries
+  async getMileageEntries(filters?: { userId?: string; date?: string }): Promise<MileageEntry[]> {
+    const conditions = [];
+    if (filters?.userId) conditions.push(eq(mileageEntries.userId, filters.userId));
+    if (filters?.date) conditions.push(eq(mileageEntries.date, filters.date));
+    return await db.select().from(mileageEntries)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(mileageEntries.createdAt));
+  }
+
+  async createMileageEntry(entry: InsertMileageEntry): Promise<MileageEntry> {
+    const [newEntry] = await db.insert(mileageEntries).values(entry).returning();
+    return newEntry;
+  }
+
+  async deleteMileageEntry(id: number): Promise<void> {
+    await db.delete(mileageEntries).where(eq(mileageEntries.id, id));
+  }
+
+  // Audit Sessions
+  async getAuditSessions(filters?: { siteId?: number; status?: string }): Promise<AuditSession[]> {
+    const conditions = [];
+    if (filters?.siteId) conditions.push(eq(auditSessions.siteId, filters.siteId));
+    if (filters?.status) conditions.push(eq(auditSessions.status, filters.status));
+    return await db.select().from(auditSessions)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(auditSessions.createdAt));
+  }
+
+  async getAuditSession(id: number): Promise<AuditSession | undefined> {
+    const [session] = await db.select().from(auditSessions).where(eq(auditSessions.id, id));
+    return session;
+  }
+
+  async createAuditSession(session: InsertAuditSession): Promise<AuditSession> {
+    const [newSession] = await db.insert(auditSessions).values(session).returning();
+    return newSession;
+  }
+
+  async updateAuditSession(id: number, updates: Partial<AuditSession>): Promise<AuditSession> {
+    const [updated] = await db.update(auditSessions).set(updates).where(eq(auditSessions.id, id)).returning();
+    return updated;
+  }
+
+  // Audit Scans
+  async getAuditScans(sessionId: number): Promise<AuditScan[]> {
+    return await db.select().from(auditScans).where(eq(auditScans.auditSessionId, sessionId));
+  }
+
+  async createAuditScan(scan: InsertAuditScan): Promise<AuditScan> {
+    const [newScan] = await db.insert(auditScans).values(scan).returning();
+    return newScan;
+  }
+
+  // Audit Logs
+  async getAuditLogs(filters?: { entityType?: string; performedById?: string }): Promise<AuditLog[]> {
+    const conditions = [];
+    if (filters?.entityType) conditions.push(eq(auditLogs.entityType, filters.entityType));
+    if (filters?.performedById) conditions.push(eq(auditLogs.performedById, filters.performedById));
+    return await db.select().from(auditLogs)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(auditLogs.createdAt));
+  }
+
+  async createAuditLog(log: InsertAuditLog): Promise<AuditLog> {
+    const [newLog] = await db.insert(auditLogs).values(log).returning();
+    return newLog;
+  }
+
+  // Sync Configs
+  async getSyncConfigs(): Promise<SyncConfig[]> {
+    return await db.select().from(syncConfigs);
+  }
+
+  async getSyncConfigByProvider(provider: string): Promise<SyncConfig | undefined> {
+    const [config] = await db.select().from(syncConfigs).where(eq(syncConfigs.provider, provider));
+    return config;
+  }
+
+  async updateSyncConfig(id: number, updates: Partial<SyncConfig>): Promise<SyncConfig> {
+    const [updated] = await db.update(syncConfigs).set(updates).where(eq(syncConfigs.id, id)).returning();
+    return updated;
+  }
+
+  async createSyncConfig(config: InsertSyncConfig): Promise<SyncConfig> {
+    const [newConfig] = await db.insert(syncConfigs).values(config).returning();
+    return newConfig;
+  }
+
+  // Insurance Policies (IT Ops enhanced)
+  async getInsurancePolicies(filters?: { studentId?: number; siteId?: number; status?: string }): Promise<InsurancePolicy[]> {
+    const conditions = [];
+    if (filters?.studentId) conditions.push(eq(insurancePolicies.studentId, filters.studentId));
+    if (filters?.siteId) conditions.push(eq(insurancePolicies.siteId, filters.siteId));
+    if (filters?.status) conditions.push(eq(insurancePolicies.status, filters.status));
+    return await db.select().from(insurancePolicies)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(insurancePolicies.createdAt));
+  }
+
+  async getInsurancePolicy(id: number): Promise<InsurancePolicy | undefined> {
+    const [policy] = await db.select().from(insurancePolicies).where(eq(insurancePolicies.id, id));
+    return policy;
+  }
+
+  async createInsurancePolicy(policy: InsertInsurancePolicy): Promise<InsurancePolicy> {
+    const [newPolicy] = await db.insert(insurancePolicies).values(policy).returning();
+    return newPolicy;
+  }
+
+  async updateInsurancePolicy(id: number, updates: Partial<InsurancePolicy>): Promise<InsurancePolicy> {
+    const [updated] = await db.update(insurancePolicies).set(updates).where(eq(insurancePolicies.id, id)).returning();
+    return updated;
+  }
+
+  // AUP Templates
+  async getAupTemplates(activeOnly?: boolean): Promise<AupTemplate[]> {
+    if (activeOnly) {
+      return await db.select().from(aupTemplates).where(eq(aupTemplates.isActive, true)).orderBy(desc(aupTemplates.createdAt));
+    }
+    return await db.select().from(aupTemplates).orderBy(desc(aupTemplates.createdAt));
+  }
+
+  async getAupTemplate(id: number): Promise<AupTemplate | undefined> {
+    const [template] = await db.select().from(aupTemplates).where(eq(aupTemplates.id, id));
+    return template;
+  }
+
+  async createAupTemplate(template: InsertAupTemplate): Promise<AupTemplate> {
+    const [newTemplate] = await db.insert(aupTemplates).values(template).returning();
+    return newTemplate;
+  }
+
+  async updateAupTemplate(id: number, updates: Partial<AupTemplate>): Promise<AupTemplate> {
+    const [updated] = await db.update(aupTemplates).set(updates).where(eq(aupTemplates.id, id)).returning();
+    return updated;
+  }
+
+  // IT AUP Signatures
+  async getItAupSignatures(filters?: { studentId?: number; schoolYear?: string }): Promise<ItAupSignature[]> {
+    const conditions = [];
+    if (filters?.studentId) conditions.push(eq(itAupSignatures.studentId, filters.studentId));
+    if (filters?.schoolYear) conditions.push(eq(itAupSignatures.schoolYear, filters.schoolYear));
+    return await db.select().from(itAupSignatures)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(itAupSignatures.createdAt));
+  }
+
+  async createItAupSignature(sig: InsertItAupSignature): Promise<ItAupSignature> {
+    const [newSig] = await db.insert(itAupSignatures).values(sig).returning();
+    return newSig;
+  }
+
+  async updateItAupSignature(id: number, updates: Partial<ItAupSignature>): Promise<ItAupSignature> {
+    const [updated] = await db.update(itAupSignatures).set(updates).where(eq(itAupSignatures.id, id)).returning();
+    return updated;
+  }
+
+  // Device Assignments
+  async getDeviceAssignments(filters?: { deviceId?: number; studentId?: number; userId?: string; includeDeleted?: boolean }): Promise<DeviceAssignment[]> {
+    const conditions = [];
+    if (filters?.deviceId) conditions.push(eq(deviceAssignments.deviceId, filters.deviceId));
+    if (filters?.studentId) conditions.push(eq(deviceAssignments.studentId, filters.studentId));
+    if (filters?.userId) conditions.push(eq(deviceAssignments.userId, filters.userId));
+    if (!filters?.includeDeleted) conditions.push(eq(deviceAssignments.isDeleted, false));
+    return await db.select().from(deviceAssignments)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(deviceAssignments.assignedAt));
+  }
+
+  async createDeviceAssignment(assignment: InsertDeviceAssignment): Promise<DeviceAssignment> {
+    const [newAssignment] = await db.insert(deviceAssignments).values(assignment).returning();
+    return newAssignment;
+  }
+
+  async softDeleteDeviceAssignment(id: number, deletedByUserId: string, reason: string): Promise<DeviceAssignment> {
+    const [updated] = await db.update(deviceAssignments)
+      .set({ isDeleted: true, deletedAt: new Date(), deletedByUserId, deletionReason: reason })
+      .where(eq(deviceAssignments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getActiveDeviceAssignment(deviceId: number): Promise<DeviceAssignment | undefined> {
+    const [assignment] = await db.select().from(deviceAssignments)
+      .where(and(
+        eq(deviceAssignments.deviceId, deviceId),
+        eq(deviceAssignments.isDeleted, false),
+        sql`${deviceAssignments.returnedAt} IS NULL`
+      ));
+    return assignment;
+  }
+
+  async closeDeviceAssignment(id: number, returnedByUserId: string): Promise<DeviceAssignment> {
+    const [updated] = await db.update(deviceAssignments)
+      .set({ returnedAt: new Date(), returnedByUserId })
+      .where(eq(deviceAssignments.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Batch Sessions
+  async getBatchSessions(): Promise<BatchSession[]> {
+    return await db.select().from(batchSessions).orderBy(desc(batchSessions.createdAt));
+  }
+
+  async getBatchSession(id: number): Promise<BatchSession | undefined> {
+    const [session] = await db.select().from(batchSessions).where(eq(batchSessions.id, id));
+    return session;
+  }
+
+  async createBatchSession(session: InsertBatchSession): Promise<BatchSession> {
+    const [newSession] = await db.insert(batchSessions).values(session).returning();
+    return newSession;
+  }
+
+  async updateBatchSession(id: number, updates: Partial<BatchSession>): Promise<BatchSession> {
+    const [updated] = await db.update(batchSessions).set(updates).where(eq(batchSessions.id, id)).returning();
+    return updated;
+  }
+
+  // Classroom Loaners
+  async getClassroomLoaners(filters?: { teacherUserId?: string; siteId?: number; status?: string }): Promise<ClassroomLoaner[]> {
+    const conditions = [];
+    if (filters?.teacherUserId) conditions.push(eq(classroomLoaners.teacherUserId, filters.teacherUserId));
+    if (filters?.siteId) conditions.push(eq(classroomLoaners.siteId, filters.siteId));
+    if (filters?.status) conditions.push(eq(classroomLoaners.status, filters.status));
+    return await db.select().from(classroomLoaners)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(classroomLoaners.createdAt));
+  }
+
+  async createClassroomLoaner(loaner: InsertClassroomLoaner): Promise<ClassroomLoaner> {
+    const [newLoaner] = await db.insert(classroomLoaners).values(loaner).returning();
+    return newLoaner;
+  }
+
+  async updateClassroomLoaner(id: number, updates: Partial<ClassroomLoaner>): Promise<ClassroomLoaner> {
+    const [updated] = await db.update(classroomLoaners).set(updates).where(eq(classroomLoaners.id, id)).returning();
+    return updated;
+  }
+
+  // Zoom Meetings
+  async getZoomMeetings(): Promise<ZoomMeeting[]> {
+    return await db.select().from(zoomMeetings).orderBy(desc(zoomMeetings.createdAt));
+  }
+
+  async createZoomMeeting(meeting: InsertZoomMeeting): Promise<ZoomMeeting> {
+    const [newMeeting] = await db.insert(zoomMeetings).values(meeting).returning();
+    return newMeeting;
+  }
+
+  // Zoom Chat Messages
+  async getZoomChatMessages(channelName?: string): Promise<ZoomChatMessage[]> {
+    if (channelName) {
+      return await db.select().from(zoomChatMessages)
+        .where(eq(zoomChatMessages.channelName, channelName))
+        .orderBy(desc(zoomChatMessages.sentAt));
+    }
+    return await db.select().from(zoomChatMessages).orderBy(desc(zoomChatMessages.sentAt));
+  }
+
+  async createZoomChatMessage(message: InsertZoomChatMessage): Promise<ZoomChatMessage> {
+    const [newMessage] = await db.insert(zoomChatMessages).values(message).returning();
+    return newMessage;
+  }
+
+  // Zoom Phone Logs
+  async getZoomPhoneLogs(): Promise<ZoomPhoneLog[]> {
+    return await db.select().from(zoomPhoneLogs).orderBy(desc(zoomPhoneLogs.createdAt));
+  }
+
+  async createZoomPhoneLog(log: InsertZoomPhoneLog): Promise<ZoomPhoneLog> {
+    const [newLog] = await db.insert(zoomPhoneLogs).values(log).returning();
+    return newLog;
+  }
+
+  // IT Calendar Events
+  async getItCalendarEvents(filters?: { calendarType?: string; siteId?: number }): Promise<ItCalendarEvent[]> {
+    const conditions = [];
+    if (filters?.calendarType) conditions.push(eq(itCalendarEvents.calendarType, filters.calendarType));
+    if (filters?.siteId) conditions.push(eq(itCalendarEvents.siteId, filters.siteId));
+    return await db.select().from(itCalendarEvents)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(itCalendarEvents.startTime);
+  }
+
+  async createItCalendarEvent(event: InsertItCalendarEvent): Promise<ItCalendarEvent> {
+    const [newEvent] = await db.insert(itCalendarEvents).values(event).returning();
+    return newEvent;
+  }
+
+  // Room Reservations
+  async getRoomReservations(filters?: { siteId?: number; roomId?: number }): Promise<RoomReservation[]> {
+    const conditions = [];
+    if (filters?.siteId) conditions.push(eq(roomReservations.siteId, filters.siteId));
+    if (filters?.roomId) conditions.push(eq(roomReservations.roomId, filters.roomId));
+    return await db.select().from(roomReservations)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(roomReservations.startTime);
+  }
+
+  async createRoomReservation(reservation: InsertRoomReservation): Promise<RoomReservation> {
+    const [newRes] = await db.insert(roomReservations).values(reservation).returning();
+    return newRes;
+  }
+
+  async deleteRoomReservation(id: number): Promise<void> {
+    await db.delete(roomReservations).where(eq(roomReservations.id, id));
+  }
+
+  // Compliance Reviews
+  async getComplianceReviews(filters?: { status?: string; assetId?: number }): Promise<ComplianceReview[]> {
+    const conditions = [];
+    if (filters?.status) conditions.push(eq(complianceReviews.status, filters.status));
+    if (filters?.assetId) conditions.push(eq(complianceReviews.assetId, filters.assetId));
+    return await db.select().from(complianceReviews)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(complianceReviews.createdAt));
+  }
+
+  async getComplianceReview(id: number): Promise<ComplianceReview | undefined> {
+    const [review] = await db.select().from(complianceReviews).where(eq(complianceReviews.id, id));
+    return review;
+  }
+
+  async createComplianceReview(review: InsertComplianceReview): Promise<ComplianceReview> {
+    const [newReview] = await db.insert(complianceReviews).values(review).returning();
+    return newReview;
+  }
+
+  async updateComplianceReview(id: number, updates: Partial<ComplianceReview>): Promise<ComplianceReview> {
+    const [updated] = await db.update(complianceReviews).set(updates).where(eq(complianceReviews.id, id)).returning();
+    return updated;
+  }
+
+  // Funding Restrictions
+  async getFundingRestrictions(assetId?: number): Promise<FundingRestriction[]> {
+    if (assetId) {
+      return await db.select().from(fundingRestrictions).where(eq(fundingRestrictions.assetId, assetId));
+    }
+    return await db.select().from(fundingRestrictions);
+  }
+
+  async createFundingRestriction(restriction: InsertFundingRestriction): Promise<FundingRestriction> {
+    const [newRestriction] = await db.insert(fundingRestrictions).values(restriction).returning();
+    return newRestriction;
+  }
+
+  async deleteFundingRestriction(id: number): Promise<void> {
+    await db.delete(fundingRestrictions).where(eq(fundingRestrictions.id, id));
+  }
+
+  // Junction Tables
+  async getUserSupervisors(userId: number): Promise<UserSupervisor[]> {
+    return await db.select().from(userSupervisors).where(eq(userSupervisors.userId, userId));
+  }
+
+  async setUserSupervisors(userId: number, supervisorIds: number[]): Promise<void> {
+    await db.delete(userSupervisors).where(eq(userSupervisors.userId, userId));
+    if (supervisorIds.length > 0) {
+      await db.insert(userSupervisors).values(
+        supervisorIds.map(supervisorId => ({ userId, supervisorId }))
+      );
+    }
+  }
+
+  async getUserSites(userId: number): Promise<UserSiteAssignment[]> {
+    return await db.select().from(userSites).where(eq(userSites.userId, userId));
+  }
+
+  async setUserSites(userId: number, siteIds: number[]): Promise<void> {
+    await db.delete(userSites).where(eq(userSites.userId, userId));
+    if (siteIds.length > 0) {
+      await db.insert(userSites).values(
+        siteIds.map(siteId => ({ userId, siteId }))
+      );
+    }
+  }
+
+  async getStudentTeachers(studentId: number): Promise<StudentTeacher[]> {
+    return await db.select().from(studentTeachers).where(eq(studentTeachers.studentId, studentId));
+  }
+
+  async setStudentTeachers(studentId: number, teacherIds: number[]): Promise<void> {
+    await db.delete(studentTeachers).where(eq(studentTeachers.studentId, studentId));
+    if (teacherIds.length > 0) {
+      await db.insert(studentTeachers).values(
+        teacherIds.map(teacherUserId => ({ studentId, teacherUserId }))
+      );
+    }
   }
 }
 

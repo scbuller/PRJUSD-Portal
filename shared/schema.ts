@@ -1,5 +1,5 @@
 
-import { pgTable, text, serial, integer, boolean, timestamp, varchar, date, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, varchar, date, pgEnum, numeric, real } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -95,6 +95,9 @@ export const announcementPriorityEnum = pgEnum('announcement_priority', ['low', 
 
 // Event type
 export const eventTypeEnum = pgEnum('event_type', ['assembly', 'flex_period', 'activity', 'field_trip', 'meeting', 'other']);
+
+// IT Ops Hub enums
+export const vehicleTypeEnum = pgEnum('vehicle_type', ['district', 'personal']);
 
 // Tables
 export const profiles = pgTable("profiles", {
@@ -612,6 +615,673 @@ export const insurancePlans = pgTable("insurance_plans", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// ============================================================
+// IT OPS HUB TABLES
+// ============================================================
+
+// NOTE: The existing students table will eventually need: siteId, email, studentIdNumber fields.
+// For now, use the existing studentId field as the student ID number and the existing grade field.
+
+export const customRoles = pgTable("custom_roles", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  description: text("description"),
+  isSystem: boolean("is_system").default(false),
+  permissions: text("permissions").array(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const itSites = pgTable("it_sites", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  shortName: text("short_name"),
+  address: text("address"),
+  city: text("city"),
+  state: text("state"),
+  zip: text("zip"),
+  phone: text("phone"),
+  principalName: text("principal_name"),
+  principalEmail: text("principal_email"),
+  isActive: boolean("is_active").default(true),
+  isTitleISchoolwide: boolean("is_title_i_schoolwide").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const itRooms = pgTable("it_rooms", {
+  id: serial("id").primaryKey(),
+  siteId: integer("site_id").references(() => itSites.id),
+  name: text("name").notNull(),
+  roomNumber: text("room_number"),
+  building: text("building"),
+  floor: text("floor"),
+  purpose: text("purpose"),
+  capacity: integer("capacity"),
+  hasNetwork: boolean("has_network").default(true),
+  hasProjector: boolean("has_projector").default(false),
+  notes: text("notes"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const itUsers = pgTable("it_users", {
+  id: serial("id").primaryKey(),
+  authUserId: varchar("auth_user_id"),
+  displayName: text("display_name").notNull(),
+  username: text("username"),
+  email: text("email"),
+  role: text("role").default('teacher'),
+  roleId: integer("role_id").references(() => customRoles.id),
+  siteId: integer("site_id").references(() => itSites.id),
+  teams: text("teams").array(),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const assets = pgTable("assets", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  assetTag: text("asset_tag").unique(),
+  serialNumber: text("serial_number"),
+  assetType: text("asset_type").default('devices'),
+  make: text("make"),
+  model: text("model"),
+  status: text("status").default('in_service'),
+  siteId: integer("site_id").references(() => itSites.id),
+  currentRoomId: integer("current_room_id").references(() => itRooms.id),
+  assignedUserId: varchar("assigned_user_id"),
+  assignedUserName: text("assigned_user_name"),
+  purchaseDate: text("purchase_date"),
+  purchasePrice: text("purchase_price"),
+  poNumber: text("po_number"),
+  fundingSource: text("funding_source"),
+  warrantyExpiration: text("warranty_expiration"),
+  anticipatedEndOfLife: text("anticipated_end_of_life"),
+  replacementCost: text("replacement_cost"),
+  notes: text("notes"),
+  source: text("source").default('manual'),
+  googleAdminId: text("google_admin_id"),
+  intuneId: text("intune_id"),
+  missingSince: timestamp("missing_since"),
+  missingNote: text("missing_note"),
+  eRateEligible: boolean("e_rate_eligible").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const assetCustomFieldDefinitions = pgTable("asset_custom_field_definitions", {
+  id: serial("id").primaryKey(),
+  fieldName: text("field_name").notNull(),
+  fieldLabel: text("field_label").notNull(),
+  fieldType: text("field_type").notNull().default('text'),
+  assetType: text("asset_type"),
+  options: text("options").array(),
+  isRequired: boolean("is_required").default(false),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const assetCustomFieldValues = pgTable("asset_custom_field_values", {
+  id: serial("id").primaryKey(),
+  assetId: integer("asset_id").notNull().references(() => assets.id),
+  fieldDefinitionId: integer("field_definition_id").notNull().references(() => assetCustomFieldDefinitions.id),
+  value: text("value"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const assetTimelineEvents = pgTable("asset_timeline_events", {
+  id: serial("id").primaryKey(),
+  assetId: integer("asset_id").notNull().references(() => assets.id),
+  eventType: text("event_type").notNull(),
+  description: text("description"),
+  fieldName: text("field_name"),
+  oldValue: text("old_value"),
+  newValue: text("new_value"),
+  actorUserId: varchar("actor_user_id"),
+  actorName: text("actor_name"),
+  relatedTicketId: integer("related_ticket_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const assetFiles = pgTable("asset_files", {
+  id: serial("id").primaryKey(),
+  assetId: integer("asset_id").notNull().references(() => assets.id),
+  fileName: text("file_name").notNull(),
+  fileUrl: text("file_url").notNull(),
+  fileType: text("file_type"),
+  fileSize: integer("file_size"),
+  uploadedByUserId: varchar("uploaded_by_user_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const assetLinks = pgTable("asset_links", {
+  id: serial("id").primaryKey(),
+  parentAssetId: integer("parent_asset_id").notNull().references(() => assets.id),
+  childAssetId: integer("child_asset_id").notNull().references(() => assets.id),
+  linkType: text("link_type").default('component'),
+  createdByUserId: varchar("created_by_user_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const assetSchedules = pgTable("asset_schedules", {
+  id: serial("id").primaryKey(),
+  assetId: integer("asset_id").references(() => assets.id),
+  assetType: text("asset_type"),
+  scheduleType: text("schedule_type").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  frequency: text("frequency"),
+  nextRunAt: timestamp("next_run_at"),
+  lastRunAt: timestamp("last_run_at"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const assetTagHistory = pgTable("asset_tag_history", {
+  id: serial("id").primaryKey(),
+  assetId: integer("asset_id").notNull().references(() => assets.id),
+  oldTag: text("old_tag").notNull(),
+  newTag: text("new_tag").notNull(),
+  changedByUserId: varchar("changed_by_user_id"),
+  changedByName: text("changed_by_name"),
+  reason: text("reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const assetRoomHistory = pgTable("asset_room_history", {
+  id: serial("id").primaryKey(),
+  assetId: integer("asset_id").notNull().references(() => assets.id),
+  previousRoomId: integer("previous_room_id"),
+  newRoomId: integer("new_room_id"),
+  previousSiteId: integer("previous_site_id"),
+  newSiteId: integer("new_site_id"),
+  changedByUserId: varchar("changed_by_user_id"),
+  changedByName: text("changed_by_name"),
+  reason: text("reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const duplicateAssetTagLogs = pgTable("duplicate_asset_tag_logs", {
+  id: serial("id").primaryKey(),
+  attemptedTag: text("attempted_tag").notNull(),
+  existingAssetId: integer("existing_asset_id").notNull(),
+  existingAssetName: text("existing_asset_name"),
+  matchType: text("match_type").notNull(),
+  source: text("source").default('manual'),
+  attemptedByUserId: varchar("attempted_by_user_id"),
+  attemptedByName: text("attempted_by_name"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const assetEvents = pgTable("asset_events", {
+  id: serial("id").primaryKey(),
+  assetId: integer("asset_id").notNull().references(() => assets.id),
+  eventType: text("event_type").notNull(),
+  oldValue: text("old_value"),
+  newValue: text("new_value"),
+  createdByUserId: varchar("created_by_user_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const itTickets = pgTable("it_tickets", {
+  id: serial("id").primaryKey(),
+  ticketNumber: integer("ticket_number"),
+  title: text("title").notNull(),
+  description: text("description"),
+  status: text("status").default('submitted'),
+  priority: text("priority").default('medium'),
+  category: text("category").default('other'),
+  ticketType: text("ticket_type").default('general'),
+  siteId: integer("site_id").references(() => itSites.id),
+  roomId: integer("room_id").references(() => itRooms.id),
+  assetId: integer("asset_id").references(() => assets.id),
+  requestorName: text("requestor_name"),
+  requestorEmail: text("requestor_email"),
+  createdByUserId: varchar("created_by_user_id"),
+  assignedToUserId: varchar("assigned_to_user_id"),
+  onBehalfOfUserId: varchar("on_behalf_of_user_id"),
+  deadline: timestamp("deadline"),
+  priorityLockedBy: varchar("priority_locked_by"),
+  spedApprovalRequired: boolean("sped_approval_required").default(false),
+  spedApprovedBy: varchar("sped_approved_by"),
+  spedApprovedAt: timestamp("sped_approved_at"),
+  slaResponseDue: timestamp("sla_response_due"),
+  slaResolutionDue: timestamp("sla_resolution_due"),
+  slaResponseMet: boolean("sla_response_met"),
+  slaResolutionMet: boolean("sla_resolution_met"),
+  resolvedAt: timestamp("resolved_at"),
+  closedAt: timestamp("closed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const ticketApprovals = pgTable("ticket_approvals", {
+  id: serial("id").primaryKey(),
+  ticketId: integer("ticket_id").notNull().references(() => itTickets.id),
+  approverUserId: varchar("approver_user_id"),
+  approverName: text("approver_name"),
+  status: text("status").default('pending'),
+  notes: text("notes"),
+  decidedAt: timestamp("decided_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const ticketFollowers = pgTable("ticket_followers", {
+  id: serial("id").primaryKey(),
+  ticketId: integer("ticket_id").notNull().references(() => itTickets.id),
+  userId: varchar("user_id").notNull(),
+  userName: text("user_name"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const ticketTimeline = pgTable("ticket_timeline", {
+  id: serial("id").primaryKey(),
+  ticketId: integer("ticket_id").notNull().references(() => itTickets.id),
+  entryType: text("entry_type").notNull(),
+  content: text("content"),
+  authorUserId: varchar("author_user_id"),
+  authorName: text("author_name"),
+  oldValue: text("old_value"),
+  newValue: text("new_value"),
+  isInternal: boolean("is_internal").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const ticketEmails = pgTable("ticket_emails", {
+  id: serial("id").primaryKey(),
+  ticketId: integer("ticket_id").notNull().references(() => itTickets.id),
+  direction: text("direction").notNull(),
+  fromAddress: text("from_address"),
+  toAddress: text("to_address"),
+  subject: text("subject"),
+  body: text("body"),
+  sentAt: timestamp("sent_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const partsLabor = pgTable("parts_labor", {
+  id: serial("id").primaryKey(),
+  ticketId: integer("ticket_id").notNull().references(() => itTickets.id),
+  type: text("type").notNull(),
+  description: text("description").notNull(),
+  partNumber: text("part_number"),
+  quantity: integer("quantity").default(1),
+  unitCost: text("unit_cost").default('0'),
+  totalCost: text("total_cost").default('0'),
+  fundingSource: text("funding_source"),
+  approvalStatus: text("approval_status").default('pending'),
+  approvedByUserId: varchar("approved_by_user_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const slaConfigs = pgTable("sla_configs", {
+  id: serial("id").primaryKey(),
+  ticketType: text("ticket_type"),
+  priority: text("priority"),
+  responseTimeHours: integer("response_time_hours"),
+  resolutionTimeHours: integer("resolution_time_hours"),
+  businessHoursOnly: boolean("business_hours_only").default(true),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const fines = pgTable("fines", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  siteId: integer("site_id").references(() => itSites.id),
+  assetId: integer("asset_id").references(() => assets.id),
+  fineType: text("fine_type").notNull(),
+  description: text("description"),
+  amount: text("amount").notNull(),
+  amountPaid: text("amount_paid").default('0'),
+  status: text("status").default('open'),
+  issuedByUserId: varchar("issued_by_user_id"),
+  issuedByName: text("issued_by_name"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const finePayments = pgTable("fine_payments", {
+  id: serial("id").primaryKey(),
+  fineId: integer("fine_id").notNull().references(() => fines.id),
+  amount: text("amount").notNull(),
+  paymentMethod: text("payment_method"),
+  stripePaymentId: text("stripe_payment_id"),
+  receivedByUserId: varchar("received_by_user_id"),
+  receivedByName: text("received_by_name"),
+  notes: text("notes"),
+  paidAt: timestamp("paid_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const fineAdjustments = pgTable("fine_adjustments", {
+  id: serial("id").primaryKey(),
+  fineId: integer("fine_id").notNull().references(() => fines.id),
+  adjustmentType: text("adjustment_type").notNull(),
+  amount: text("amount"),
+  reason: text("reason").notNull(),
+  status: text("status").default('pending'),
+  requestedByUserId: varchar("requested_by_user_id"),
+  requestedByName: text("requested_by_name"),
+  approvedByUserId: varchar("approved_by_user_id"),
+  approvedByName: text("approved_by_name"),
+  decidedAt: timestamp("decided_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const timeEntries = pgTable("time_entries", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  userName: text("user_name"),
+  date: text("date").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time"),
+  hours: text("hours"),
+  shiftType: text("shift_type"),
+  entryType: text("entry_type").default('work'),
+  isContactable: boolean("is_contactable").default(true),
+  anticipatedReturnTime: text("anticipated_return_time"),
+  ticketId: integer("ticket_id"),
+  siteId: integer("site_id"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const mileageEntries = pgTable("mileage_entries", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  userName: text("user_name"),
+  date: text("date").notNull(),
+  fromSiteId: integer("from_site_id"),
+  toSiteId: integer("to_site_id"),
+  fromSiteName: text("from_site_name"),
+  toSiteName: text("to_site_name"),
+  miles: text("miles").notNull(),
+  vehicleType: vehicleTypeEnum("vehicle_type").notNull(),
+  purpose: text("purpose"),
+  ticketId: integer("ticket_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const auditSessions = pgTable("audit_sessions", {
+  id: serial("id").primaryKey(),
+  siteId: integer("site_id").references(() => itSites.id),
+  siteName: text("site_name"),
+  roomId: integer("room_id").references(() => itRooms.id),
+  roomName: text("room_name"),
+  status: text("status").default('active'),
+  auditMode: text("audit_mode").default('full'),
+  startedByUserId: varchar("started_by_user_id"),
+  startedByName: text("started_by_name"),
+  actorUserId: varchar("actor_user_id"),
+  actorName: text("actor_name"),
+  baseLocationSiteId: integer("base_location_site_id"),
+  totalScans: integer("total_scans").default(0),
+  successfulScans: integer("successful_scans").default(0),
+  errorScans: integer("error_scans").default(0),
+  missingCount: integer("missing_count").default(0),
+  unexpectedCount: integer("unexpected_count").default(0),
+  unknownCount: integer("unknown_count").default(0),
+  startedAt: timestamp("started_at").defaultNow(),
+  endedAt: timestamp("ended_at"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const auditScans = pgTable("audit_scans", {
+  id: serial("id").primaryKey(),
+  auditSessionId: integer("audit_session_id").notNull().references(() => auditSessions.id),
+  assetId: integer("asset_id").references(() => assets.id),
+  scannedTag: text("scanned_tag").notNull(),
+  result: text("result").notNull(),
+  expectedRoomId: integer("expected_room_id"),
+  notes: text("notes"),
+  scannedAt: timestamp("scanned_at").defaultNow(),
+});
+
+export const auditLogs = pgTable("audit_logs", {
+  id: serial("id").primaryKey(),
+  actionType: text("action_type").notNull(),
+  entityType: text("entity_type"),
+  entityId: text("entity_id"),
+  performedById: varchar("performed_by_id"),
+  performedByName: text("performed_by_name"),
+  emulatingUserId: varchar("emulating_user_id"),
+  emulatingUserName: text("emulating_user_name"),
+  reason: text("reason"),
+  changes: text("changes"),
+  ipAddress: text("ip_address"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const syncConfigs = pgTable("sync_configs", {
+  id: serial("id").primaryKey(),
+  provider: text("provider").notNull().unique(),
+  enabled: boolean("enabled").default(false),
+  apiKey: text("api_key"),
+  tenantId: text("tenant_id"),
+  syncInterval: integer("sync_interval").default(60),
+  lastSyncAt: timestamp("last_sync_at"),
+  lastSyncStatus: text("last_sync_status"),
+  settings: text("settings"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insurancePolicies = pgTable("insurance_policies", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  siteId: integer("site_id").references(() => itSites.id),
+  academicYear: text("academic_year"),
+  status: text("status").default('active'),
+  premiumAmount: text("premium_amount").default('25.00'),
+  deductible: text("deductible").default('0'),
+  coverageStart: text("coverage_start"),
+  coverageEnd: text("coverage_end"),
+  purchaserName: text("purchaser_name"),
+  purchaserEmail: text("purchaser_email"),
+  purchaserPhone: text("purchaser_phone"),
+  stripePaymentId: text("stripe_payment_id"),
+  stripeCustomerId: text("stripe_customer_id"),
+  documentAcknowledged: boolean("document_acknowledged").default(false),
+  policyNumber: text("policy_number"),
+  notes: text("notes"),
+  createdByUserId: varchar("created_by_user_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const aupTemplates = pgTable("aup_templates", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  content: text("content"),
+  version: text("version"),
+  academicYear: text("academic_year"),
+  isActive: boolean("is_active").default(true),
+  requiresGuardianSignature: boolean("requires_guardian_signature").default(false),
+  createdByUserId: varchar("created_by_user_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const itAupSignatures = pgTable("it_aup_signatures", {
+  id: serial("id").primaryKey(),
+  templateId: integer("template_id").notNull().references(() => aupTemplates.id),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  schoolYear: text("school_year"),
+  studentSigned: boolean("student_signed").default(false),
+  studentSignedAt: timestamp("student_signed_at"),
+  guardianSigned: boolean("guardian_signed").default(false),
+  guardianSignedAt: timestamp("guardian_signed_at"),
+  guardianName: text("guardian_name"),
+  guardianEmail: text("guardian_email"),
+  status: text("status").default('pending'),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const deviceAssignments = pgTable("device_assignments", {
+  id: serial("id").primaryKey(),
+  deviceId: integer("device_id").notNull().references(() => assets.id),
+  personType: text("person_type").notNull(),
+  studentId: integer("student_id").references(() => students.id),
+  userId: varchar("user_id"),
+  personName: text("person_name"),
+  assignedByUserId: varchar("assigned_by_user_id"),
+  assignedAt: timestamp("assigned_at").defaultNow(),
+  returnedAt: timestamp("returned_at"),
+  returnedByUserId: varchar("returned_by_user_id"),
+  batchSessionId: integer("batch_session_id"),
+  isDeleted: boolean("is_deleted").default(false),
+  deletedAt: timestamp("deleted_at"),
+  deletedByUserId: varchar("deleted_by_user_id"),
+  deletionReason: text("deletion_reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const batchSessions = pgTable("batch_sessions", {
+  id: serial("id").primaryKey(),
+  sessionType: text("session_type").notNull(),
+  status: text("status").default('active'),
+  siteId: integer("site_id").references(() => itSites.id),
+  siteName: text("site_name"),
+  actorUserId: varchar("actor_user_id"),
+  actorName: text("actor_name"),
+  baseLocationSiteId: integer("base_location_site_id"),
+  unassignOnCheckin: boolean("unassign_on_checkin").default(true),
+  currentStudentId: integer("current_student_id"),
+  totalScans: integer("total_scans").default(0),
+  successfulScans: integer("successful_scans").default(0),
+  errorScans: integer("error_scans").default(0),
+  startedAt: timestamp("started_at").defaultNow(),
+  endedAt: timestamp("ended_at"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const classroomLoaners = pgTable("classroom_loaners", {
+  id: serial("id").primaryKey(),
+  assetId: integer("asset_id").references(() => assets.id),
+  teacherUserId: varchar("teacher_user_id"),
+  teacherName: text("teacher_name"),
+  studentId: integer("student_id").references(() => students.id),
+  studentName: text("student_name"),
+  siteId: integer("site_id").references(() => itSites.id),
+  reason: text("reason"),
+  status: text("status").default('checked_out'),
+  checkedOutAt: timestamp("checked_out_at").defaultNow(),
+  returnedAt: timestamp("returned_at"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const zoomMeetings = pgTable("zoom_meetings", {
+  id: serial("id").primaryKey(),
+  zoomMeetingId: text("zoom_meeting_id"),
+  topic: text("topic").notNull(),
+  startTime: timestamp("start_time"),
+  duration: integer("duration"),
+  hostUserId: varchar("host_user_id"),
+  hostName: text("host_name"),
+  joinUrl: text("join_url"),
+  status: text("status").default('scheduled'),
+  recordingUrl: text("recording_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const zoomChatMessages = pgTable("zoom_chat_messages", {
+  id: serial("id").primaryKey(),
+  channelName: text("channel_name"),
+  senderUserId: varchar("sender_user_id"),
+  senderName: text("sender_name"),
+  message: text("message").notNull(),
+  sentAt: timestamp("sent_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const zoomPhoneLogs = pgTable("zoom_phone_logs", {
+  id: serial("id").primaryKey(),
+  callerUserId: varchar("caller_user_id"),
+  callerName: text("caller_name"),
+  callerNumber: text("caller_number"),
+  calleeNumber: text("callee_number"),
+  direction: text("direction"),
+  duration: integer("duration"),
+  callStartTime: timestamp("call_start_time"),
+  callEndTime: timestamp("call_end_time"),
+  recordingUrl: text("recording_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const itCalendarEvents = pgTable("it_calendar_events", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  calendarType: text("calendar_type"),
+  siteId: integer("site_id").references(() => itSites.id),
+  startTime: timestamp("start_time").notNull(),
+  endTime: timestamp("end_time"),
+  allDay: boolean("all_day").default(false),
+  location: text("location"),
+  createdByUserId: varchar("created_by_user_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const roomReservations = pgTable("room_reservations", {
+  id: serial("id").primaryKey(),
+  roomId: integer("room_id").notNull().references(() => itRooms.id),
+  siteId: integer("site_id").references(() => itSites.id),
+  title: text("title").notNull(),
+  description: text("description"),
+  startTime: timestamp("start_time").notNull(),
+  endTime: timestamp("end_time").notNull(),
+  reservedByUserId: varchar("reserved_by_user_id"),
+  reservedByName: text("reserved_by_name"),
+  status: text("status").default('confirmed'),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const complianceReviews = pgTable("compliance_reviews", {
+  id: serial("id").primaryKey(),
+  assetId: integer("asset_id").references(() => assets.id),
+  siteId: integer("site_id").references(() => itSites.id),
+  reviewType: text("review_type").notNull(),
+  status: text("status").default('pending'),
+  findings: text("findings"),
+  remediation: text("remediation"),
+  reviewedByUserId: varchar("reviewed_by_user_id"),
+  reviewedByName: text("reviewed_by_name"),
+  reviewedAt: timestamp("reviewed_at"),
+  nextReviewDate: timestamp("next_review_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const fundingRestrictions = pgTable("funding_restrictions", {
+  id: serial("id").primaryKey(),
+  assetId: integer("asset_id").references(() => assets.id),
+  restrictionType: text("restriction_type").notNull(),
+  fundingSource: text("funding_source"),
+  startDate: text("start_date"),
+  endDate: text("end_date"),
+  notes: text("notes"),
+  createdByUserId: varchar("created_by_user_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const userSupervisors = pgTable("user_supervisors", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => itUsers.id),
+  supervisorId: integer("supervisor_id").notNull().references(() => itUsers.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const userSites = pgTable("user_sites", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => itUsers.id),
+  siteId: integer("site_id").notNull().references(() => itSites.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const studentTeachers = pgTable("student_teachers", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull().references(() => students.id),
+  teacherUserId: integer("teacher_user_id").notNull().references(() => itUsers.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Schemas
 export const insertRolePermissionSchema = createInsertSchema(rolePermissions).omit({ id: true, updatedAt: true });
 export const insertTaskDueDateChangeSchema = createInsertSchema(taskDueDateChanges).omit({ id: true, createdAt: true });
@@ -642,6 +1312,55 @@ export const insertDeviceSchema = createInsertSchema(devices).omit({ id: true, c
 export const insertAupDocumentSchema = createInsertSchema(aupDocuments).omit({ id: true, createdAt: true });
 export const insertAupSignatureSchema = createInsertSchema(aupSignatures).omit({ id: true, signedAt: true });
 export const insertInsurancePlanSchema = createInsertSchema(insurancePlans).omit({ id: true, createdAt: true });
+
+// IT Ops Hub Schemas
+export const insertCustomRoleSchema = createInsertSchema(customRoles).omit({ id: true, createdAt: true });
+export const insertItSiteSchema = createInsertSchema(itSites).omit({ id: true, createdAt: true });
+export const insertItRoomSchema = createInsertSchema(itRooms).omit({ id: true, createdAt: true });
+export const insertItUserSchema = createInsertSchema(itUsers).omit({ id: true, createdAt: true });
+export const insertAssetSchema = createInsertSchema(assets).omit({ id: true, createdAt: true });
+export const insertAssetCustomFieldDefinitionSchema = createInsertSchema(assetCustomFieldDefinitions).omit({ id: true, createdAt: true });
+export const insertAssetCustomFieldValueSchema = createInsertSchema(assetCustomFieldValues).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAssetTimelineEventSchema = createInsertSchema(assetTimelineEvents).omit({ id: true, createdAt: true });
+export const insertAssetFileSchema = createInsertSchema(assetFiles).omit({ id: true, createdAt: true });
+export const insertAssetLinkSchema = createInsertSchema(assetLinks).omit({ id: true, createdAt: true });
+export const insertAssetScheduleSchema = createInsertSchema(assetSchedules).omit({ id: true, createdAt: true });
+export const insertAssetTagHistorySchema = createInsertSchema(assetTagHistory).omit({ id: true, createdAt: true });
+export const insertAssetRoomHistorySchema = createInsertSchema(assetRoomHistory).omit({ id: true, createdAt: true });
+export const insertDuplicateAssetTagLogSchema = createInsertSchema(duplicateAssetTagLogs).omit({ id: true, createdAt: true });
+export const insertAssetEventSchema = createInsertSchema(assetEvents).omit({ id: true, createdAt: true });
+export const insertItTicketSchema = createInsertSchema(itTickets).omit({ id: true, createdAt: true });
+export const insertTicketApprovalSchema = createInsertSchema(ticketApprovals).omit({ id: true, createdAt: true });
+export const insertTicketFollowerSchema = createInsertSchema(ticketFollowers).omit({ id: true, createdAt: true });
+export const insertTicketTimelineSchema = createInsertSchema(ticketTimeline).omit({ id: true, createdAt: true });
+export const insertTicketEmailSchema = createInsertSchema(ticketEmails).omit({ id: true, createdAt: true });
+export const insertPartsLaborSchema = createInsertSchema(partsLabor).omit({ id: true, createdAt: true });
+export const insertSlaConfigSchema = createInsertSchema(slaConfigs).omit({ id: true, createdAt: true });
+export const insertFineSchema = createInsertSchema(fines).omit({ id: true, createdAt: true });
+export const insertFinePaymentSchema = createInsertSchema(finePayments).omit({ id: true, createdAt: true });
+export const insertFineAdjustmentSchema = createInsertSchema(fineAdjustments).omit({ id: true, createdAt: true });
+export const insertTimeEntrySchema = createInsertSchema(timeEntries).omit({ id: true, createdAt: true });
+export const insertMileageEntrySchema = createInsertSchema(mileageEntries).omit({ id: true, createdAt: true });
+export const insertAuditSessionSchema = createInsertSchema(auditSessions).omit({ id: true, createdAt: true });
+export const insertAuditScanSchema = createInsertSchema(auditScans).omit({ id: true });
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
+export const insertSyncConfigSchema = createInsertSchema(syncConfigs).omit({ id: true, createdAt: true });
+export const insertInsurancePolicySchema = createInsertSchema(insurancePolicies).omit({ id: true, createdAt: true });
+export const insertAupTemplateSchema = createInsertSchema(aupTemplates).omit({ id: true, createdAt: true });
+export const insertItAupSignatureSchema = createInsertSchema(itAupSignatures).omit({ id: true, createdAt: true });
+export const insertDeviceAssignmentSchema = createInsertSchema(deviceAssignments).omit({ id: true, createdAt: true });
+export const insertBatchSessionSchema = createInsertSchema(batchSessions).omit({ id: true, createdAt: true });
+export const insertClassroomLoanerSchema = createInsertSchema(classroomLoaners).omit({ id: true, createdAt: true });
+export const insertZoomMeetingSchema = createInsertSchema(zoomMeetings).omit({ id: true, createdAt: true });
+export const insertZoomChatMessageSchema = createInsertSchema(zoomChatMessages).omit({ id: true, createdAt: true });
+export const insertZoomPhoneLogSchema = createInsertSchema(zoomPhoneLogs).omit({ id: true, createdAt: true });
+export const insertItCalendarEventSchema = createInsertSchema(itCalendarEvents).omit({ id: true, createdAt: true });
+export const insertRoomReservationSchema = createInsertSchema(roomReservations).omit({ id: true, createdAt: true });
+export const insertComplianceReviewSchema = createInsertSchema(complianceReviews).omit({ id: true, createdAt: true });
+export const insertFundingRestrictionSchema = createInsertSchema(fundingRestrictions).omit({ id: true, createdAt: true });
+export const insertUserSupervisorSchema = createInsertSchema(userSupervisors).omit({ id: true, createdAt: true });
+export const insertUserSiteSchema = createInsertSchema(userSites).omit({ id: true, createdAt: true });
+export const insertStudentTeacherSchema = createInsertSchema(studentTeachers).omit({ id: true, createdAt: true });
 
 // Types
 export type Profile = typeof profiles.$inferSelect;
@@ -707,6 +1426,102 @@ export type AupSignature = typeof aupSignatures.$inferSelect;
 export type InsertAupSignature = z.infer<typeof insertAupSignatureSchema>;
 export type InsurancePlan = typeof insurancePlans.$inferSelect;
 export type InsertInsurancePlan = z.infer<typeof insertInsurancePlanSchema>;
+
+// IT Ops Hub Types
+export type CustomRole = typeof customRoles.$inferSelect;
+export type InsertCustomRole = z.infer<typeof insertCustomRoleSchema>;
+export type ItSite = typeof itSites.$inferSelect;
+export type InsertItSite = z.infer<typeof insertItSiteSchema>;
+export type ItRoom = typeof itRooms.$inferSelect;
+export type InsertItRoom = z.infer<typeof insertItRoomSchema>;
+export type ItUser = typeof itUsers.$inferSelect;
+export type InsertItUser = z.infer<typeof insertItUserSchema>;
+export type Asset = typeof assets.$inferSelect;
+export type InsertAsset = z.infer<typeof insertAssetSchema>;
+export type AssetCustomFieldDefinition = typeof assetCustomFieldDefinitions.$inferSelect;
+export type InsertAssetCustomFieldDefinition = z.infer<typeof insertAssetCustomFieldDefinitionSchema>;
+export type AssetCustomFieldValue = typeof assetCustomFieldValues.$inferSelect;
+export type InsertAssetCustomFieldValue = z.infer<typeof insertAssetCustomFieldValueSchema>;
+export type AssetTimelineEvent = typeof assetTimelineEvents.$inferSelect;
+export type InsertAssetTimelineEvent = z.infer<typeof insertAssetTimelineEventSchema>;
+export type AssetFile = typeof assetFiles.$inferSelect;
+export type InsertAssetFile = z.infer<typeof insertAssetFileSchema>;
+export type AssetLink = typeof assetLinks.$inferSelect;
+export type InsertAssetLink = z.infer<typeof insertAssetLinkSchema>;
+export type AssetSchedule = typeof assetSchedules.$inferSelect;
+export type InsertAssetSchedule = z.infer<typeof insertAssetScheduleSchema>;
+export type AssetTagHistoryEntry = typeof assetTagHistory.$inferSelect;
+export type InsertAssetTagHistoryEntry = z.infer<typeof insertAssetTagHistorySchema>;
+export type AssetRoomHistoryEntry = typeof assetRoomHistory.$inferSelect;
+export type InsertAssetRoomHistoryEntry = z.infer<typeof insertAssetRoomHistorySchema>;
+export type DuplicateAssetTagLog = typeof duplicateAssetTagLogs.$inferSelect;
+export type InsertDuplicateAssetTagLog = z.infer<typeof insertDuplicateAssetTagLogSchema>;
+export type AssetEvent = typeof assetEvents.$inferSelect;
+export type InsertAssetEvent = z.infer<typeof insertAssetEventSchema>;
+export type ItTicket = typeof itTickets.$inferSelect;
+export type InsertItTicket = z.infer<typeof insertItTicketSchema>;
+export type TicketApproval = typeof ticketApprovals.$inferSelect;
+export type InsertTicketApproval = z.infer<typeof insertTicketApprovalSchema>;
+export type TicketFollower = typeof ticketFollowers.$inferSelect;
+export type InsertTicketFollower = z.infer<typeof insertTicketFollowerSchema>;
+export type TicketTimelineEntry = typeof ticketTimeline.$inferSelect;
+export type InsertTicketTimelineEntry = z.infer<typeof insertTicketTimelineSchema>;
+export type TicketEmail = typeof ticketEmails.$inferSelect;
+export type InsertTicketEmail = z.infer<typeof insertTicketEmailSchema>;
+export type PartsLaborEntry = typeof partsLabor.$inferSelect;
+export type InsertPartsLaborEntry = z.infer<typeof insertPartsLaborSchema>;
+export type SlaConfig = typeof slaConfigs.$inferSelect;
+export type InsertSlaConfig = z.infer<typeof insertSlaConfigSchema>;
+export type Fine = typeof fines.$inferSelect;
+export type InsertFine = z.infer<typeof insertFineSchema>;
+export type FinePayment = typeof finePayments.$inferSelect;
+export type InsertFinePayment = z.infer<typeof insertFinePaymentSchema>;
+export type FineAdjustment = typeof fineAdjustments.$inferSelect;
+export type InsertFineAdjustment = z.infer<typeof insertFineAdjustmentSchema>;
+export type TimeEntry = typeof timeEntries.$inferSelect;
+export type InsertTimeEntry = z.infer<typeof insertTimeEntrySchema>;
+export type MileageEntry = typeof mileageEntries.$inferSelect;
+export type InsertMileageEntry = z.infer<typeof insertMileageEntrySchema>;
+export type AuditSession = typeof auditSessions.$inferSelect;
+export type InsertAuditSession = z.infer<typeof insertAuditSessionSchema>;
+export type AuditScan = typeof auditScans.$inferSelect;
+export type InsertAuditScan = z.infer<typeof insertAuditScanSchema>;
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+export type SyncConfig = typeof syncConfigs.$inferSelect;
+export type InsertSyncConfig = z.infer<typeof insertSyncConfigSchema>;
+export type InsurancePolicy = typeof insurancePolicies.$inferSelect;
+export type InsertInsurancePolicy = z.infer<typeof insertInsurancePolicySchema>;
+export type AupTemplate = typeof aupTemplates.$inferSelect;
+export type InsertAupTemplate = z.infer<typeof insertAupTemplateSchema>;
+export type ItAupSignature = typeof itAupSignatures.$inferSelect;
+export type InsertItAupSignature = z.infer<typeof insertItAupSignatureSchema>;
+export type DeviceAssignment = typeof deviceAssignments.$inferSelect;
+export type InsertDeviceAssignment = z.infer<typeof insertDeviceAssignmentSchema>;
+export type BatchSession = typeof batchSessions.$inferSelect;
+export type InsertBatchSession = z.infer<typeof insertBatchSessionSchema>;
+export type ClassroomLoaner = typeof classroomLoaners.$inferSelect;
+export type InsertClassroomLoaner = z.infer<typeof insertClassroomLoanerSchema>;
+export type ZoomMeeting = typeof zoomMeetings.$inferSelect;
+export type InsertZoomMeeting = z.infer<typeof insertZoomMeetingSchema>;
+export type ZoomChatMessage = typeof zoomChatMessages.$inferSelect;
+export type InsertZoomChatMessage = z.infer<typeof insertZoomChatMessageSchema>;
+export type ZoomPhoneLog = typeof zoomPhoneLogs.$inferSelect;
+export type InsertZoomPhoneLog = z.infer<typeof insertZoomPhoneLogSchema>;
+export type ItCalendarEvent = typeof itCalendarEvents.$inferSelect;
+export type InsertItCalendarEvent = z.infer<typeof insertItCalendarEventSchema>;
+export type RoomReservation = typeof roomReservations.$inferSelect;
+export type InsertRoomReservation = z.infer<typeof insertRoomReservationSchema>;
+export type ComplianceReview = typeof complianceReviews.$inferSelect;
+export type InsertComplianceReview = z.infer<typeof insertComplianceReviewSchema>;
+export type FundingRestriction = typeof fundingRestrictions.$inferSelect;
+export type InsertFundingRestriction = z.infer<typeof insertFundingRestrictionSchema>;
+export type UserSupervisor = typeof userSupervisors.$inferSelect;
+export type InsertUserSupervisor = z.infer<typeof insertUserSupervisorSchema>;
+export type UserSiteAssignment = typeof userSites.$inferSelect;
+export type InsertUserSiteAssignment = z.infer<typeof insertUserSiteSchema>;
+export type StudentTeacher = typeof studentTeachers.$inferSelect;
+export type InsertStudentTeacher = z.infer<typeof insertStudentTeacherSchema>;
 
 // Custom Types for API
 export type IncidentWithStudent = Incident & { student: Student; reporter?: { firstName: string | null; lastName: string | null } };
