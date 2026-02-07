@@ -43,9 +43,16 @@ export function Layout({ children }: { children: ReactNode }) {
   const { data: profile } = useProfile();
   const { theme, toggleTheme } = useTheme();
 
-  const isTeacher = profile?.role === 'teacher';
-  const isOffice = profile?.role === 'site_leader';
-  const isDistrict = profile?.role === 'district_admin';
+  const role = profile?.role;
+  const isTeacher = role === 'teacher';
+  const isOffice = role === 'site_leader';
+  const isDistrict = role === 'district_admin';
+  const isStudent = role === 'student';
+  const isClerical = role === 'site_clerical';
+  const isSecurity = role === 'site_security';
+  const isSel = role === 'site_sel';
+  const isStaff = !isStudent;
+  const isAdmin = isOffice || isDistrict;
   const isSettingsPath = location.startsWith('/settings');
 
   const NavItem = ({ href, icon: Icon, label }: { href: string; icon: any; label: string }) => {
@@ -72,6 +79,16 @@ export function Layout({ children }: { children: ReactNode }) {
   const Navigation = () => (
     <div className="flex flex-col gap-1">
       <NavItem href="/home" icon={LayoutDashboard} label="Dashboard" />
+
+      {isStudent && (
+        <>
+          <NavLabel label="Student" />
+          <NavItem href="/hall-passes" icon={DoorOpen} label="Hall Passes" />
+          <NavItem href="/sel-checkins" icon={Heart} label="SEL Trends" />
+          <NavItem href="/rewards" icon={Gift} label="Rewards Store" />
+          <NavItem href="/announcements" icon={Megaphone} label="Announcements" />
+        </>
+      )}
       
       {isTeacher && (
         <>
@@ -83,7 +100,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </>
       )}
 
-      {(isOffice || isDistrict) && (
+      {isAdmin && (
         <>
           <NavItem href="/incidents/new" icon={PlusCircle} label="New Referral" />
           <NavItem href="/positive-behaviors/new" icon={Star} label="New PBIS Points" />
@@ -96,18 +113,46 @@ export function Layout({ children }: { children: ReactNode }) {
         </>
       )}
 
-      <NavLabel label="Campus" />
-      <NavItem href="/hall-passes" icon={DoorOpen} label="Hall Passes" />
-      <NavItem href="/rewards" icon={Gift} label="Rewards Store" />
-      <NavItem href="/sel-checkins" icon={Heart} label="SEL Check-Ins" />
-      <NavItem href="/attendance" icon={CalendarCheck} label="Attendance" />
-      <NavItem href="/announcements" icon={Megaphone} label="Announcements" />
-      <NavItem href="/events" icon={CalendarDays} label="Events" />
+      {isClerical && (
+        <>
+          <Separator className="my-2" />
+          <NavItem href="/incidents" icon={ClipboardList} label="All Incidents" />
+        </>
+      )}
 
-      <NavItem href="/calendar" icon={CalendarDays} label="Academic Calendar" />
-      <NavItem href="/tasks" icon={ListTodo} label="Tasks" />
+      {isSecurity && (
+        <>
+          <Separator className="my-2" />
+          <NavItem href="/no-contact" icon={ShieldAlert} label="No-Contact Safety" />
+        </>
+      )}
 
-      {(isOffice || isDistrict) && (
+      {isSel && (
+        <>
+          <NavItem href="/positive-behaviors/new" icon={Star} label="New PBIS Points" />
+          <Separator className="my-2" />
+          <NavItem href="/positive-behaviors" icon={Star} label="PBIS Points" />
+          <NavItem href="/cico" icon={ClipboardCheck} label="CICO Tracking" />
+          <NavItem href="/alerts" icon={ShieldAlert} label="At-Risk Alerts" />
+        </>
+      )}
+
+      {isStaff && (
+        <>
+          <NavLabel label="Campus" />
+          <NavItem href="/hall-passes" icon={DoorOpen} label="Hall Passes" />
+          {!isSecurity && <NavItem href="/rewards" icon={Gift} label="Rewards Store" />}
+          <NavItem href="/sel-checkins" icon={Heart} label="SEL Check-Ins" />
+          {!isSecurity && <NavItem href="/attendance" icon={CalendarCheck} label="Attendance" />}
+          {!isSecurity && <NavItem href="/announcements" icon={Megaphone} label="Announcements" />}
+          {!isSecurity && <NavItem href="/events" icon={CalendarDays} label="Events" />}
+
+          {!isSecurity && <NavItem href="/calendar" icon={CalendarDays} label="Academic Calendar" />}
+          <NavItem href="/tasks" icon={ListTodo} label="Tasks" />
+        </>
+      )}
+
+      {(isAdmin || isClerical) && (
         <>
           <NavLabel label="Administration" />
           <Link href="/settings">

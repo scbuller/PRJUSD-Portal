@@ -6,6 +6,7 @@ import {
   hallPasses, noContactPairs, noContactAlerts, rewardsCatalog, rewardsRedemptions,
   selCheckins, selFollowUpTasks, attendanceRecords, announcements, events, eventCheckins, moduleConfig,
   schoolCalendar, tasks, taskNotes, emailReminderLog,
+  rolePermissions, taskDueDateChanges, calendarUploads,
   getCalpadsFederalRaceCategory,
   type User, type UpsertUser, type Profile, type InsertProfile,
   type Student, type InsertStudent, type Incident, type InsertIncident,
@@ -26,7 +27,10 @@ import {
   type Announcement, type InsertAnnouncement,
   type Event, type InsertEvent,
   type EventCheckin, type InsertEventCheckin,
-  type ModuleConfig, type InsertModuleConfig
+  type ModuleConfig, type InsertModuleConfig,
+  type RolePermission, type InsertRolePermission,
+  type TaskDueDateChange, type InsertTaskDueDateChange, type TaskDueDateChangeWithUser,
+  type CalendarUpload, type InsertCalendarUpload
 } from "@shared/schema";
 import { inArray } from "drizzle-orm";
 import { eq, desc, and, or, count, sql, gte, lte, lt, gt, sum } from "drizzle-orm";
@@ -226,6 +230,20 @@ export interface IStorage extends IAuthStorage {
   // Email Reminder Log
   hasReminderBeenSent(taskId: number, reminderType: string): Promise<boolean>;
   logReminderSent(taskId: number, reminderType: string, sentTo: string): Promise<void>;
+
+  // Role Permissions
+  getRolePermissions(): Promise<RolePermission[]>;
+  upsertRolePermission(perm: { feature: string; role: string; allowed: boolean; updatedBy?: string }): Promise<RolePermission>;
+  seedDefaultPermissions(): Promise<void>;
+
+  // Task Due Date Changes (audit log)
+  getTaskDueDateChanges(taskId: number): Promise<TaskDueDateChangeWithUser[]>;
+  createTaskDueDateChange(change: InsertTaskDueDateChange): Promise<TaskDueDateChange>;
+
+  // Calendar Uploads
+  getCalendarUploads(academicYear?: number): Promise<CalendarUpload[]>;
+  createCalendarUpload(upload: InsertCalendarUpload): Promise<CalendarUpload>;
+  getCalendarUpload(id: number): Promise<CalendarUpload | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1786,6 +1804,114 @@ export class DatabaseStorage implements IStorage {
 
   async logReminderSent(taskId: number, reminderType: string, sentTo: string): Promise<void> {
     await db.insert(emailReminderLog).values({ taskId, reminderType, sentTo });
+  }
+
+  // Role Permissions
+  async getRolePermissions(): Promise<RolePermission[]> {
+    return await db.select().from(rolePermissions);
+  }
+
+  async upsertRolePermission(perm: { feature: string; role: string; allowed: boolean; updatedBy?: string }): Promise<RolePermission> {
+    const existing = await db.select().from(rolePermissions)
+      .where(and(eq(rolePermissions.feature, perm.feature), eq(rolePermissions.role, perm.role)));
+    
+    if (existing.length > 0) {
+      const [updated] = await db.update(rolePermissions)
+        .set({ allowed: perm.allowed, updatedBy: perm.updatedBy || null, updatedAt: new Date() })
+        .where(and(eq(rolePermissions.feature, perm.feature), eq(rolePermissions.role, perm.role)))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(rolePermissions)
+        .values({ feature: perm.feature, role: perm.role, allowed: perm.allowed, updatedBy: perm.updatedBy || null })
+        .returning();
+      return created;
+    }
+  }
+
+  async seedDefaultPermissions(): Promise<void> {
+    const existing = await db.select().from(rolePermissions);
+    if (existing.length > 0) return;
+    
+    const defaults = [
+      { feature: "Submit ODR Referrals", roles: { teacher: true, site_leader: true, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: false } },
+      { feature: "View Own Referrals", roles: { teacher: true, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: false } },
+      { feature: "View All Referrals", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: false } },
+      { feature: "Manage Consequences", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: false } },
+      { feature: "Award PBIS Points", roles: { teacher: true, site_leader: true, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: true } },
+      { feature: "Issue Hall Passes", roles: { teacher: true, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: true, site_sel: false } },
+      { feature: "Manage Rewards Store", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: false } },
+      { feature: "SEL Check-Ins", roles: { teacher: true, site_leader: true, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: true } },
+      { feature: "Record Attendance", roles: { teacher: true, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: false } },
+      { feature: "Create Announcements", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: false } },
+      { feature: "Manage Events", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: false } },
+      { feature: "View ODR Analytics", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: false } },
+      { feature: "View Equity Reports", roles: { teacher: false, site_leader: false, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: false } },
+      { feature: "CICO Plans", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: true } },
+      { feature: "At-Risk Alerts", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: true } },
+      { feature: "Manage Students", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: false } },
+      { feature: "Manage Staff Roles", roles: { teacher: false, site_leader: false, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: false } },
+      { feature: "Module Deployment", roles: { teacher: false, site_leader: false, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: false } },
+      { feature: "Aeries SIS Integration", roles: { teacher: false, site_leader: false, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: false } },
+      { feature: "Request Hall Pass", roles: { teacher: false, site_leader: false, district_admin: false, student: true, site_clerical: false, site_security: false, site_sel: false } },
+      { feature: "View SEL Trends", roles: { teacher: false, site_leader: false, district_admin: false, student: true, site_clerical: false, site_security: false, site_sel: true } },
+      { feature: "No-Contact Safety", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: false, site_security: true, site_sel: false } },
+      { feature: "Academic Calendar", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: false } },
+      { feature: "Tasks", roles: { teacher: true, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: true } },
+    ];
+    
+    const values = defaults.flatMap(d => 
+      Object.entries(d.roles).map(([role, allowed]) => ({
+        feature: d.feature,
+        role,
+        allowed,
+      }))
+    );
+    
+    await db.insert(rolePermissions).values(values);
+  }
+
+  // Task Due Date Changes
+  async getTaskDueDateChanges(taskId: number): Promise<TaskDueDateChangeWithUser[]> {
+    const changes = await db.select().from(taskDueDateChanges)
+      .where(eq(taskDueDateChanges.taskId, taskId))
+      .orderBy(desc(taskDueDateChanges.createdAt));
+    
+    const result: TaskDueDateChangeWithUser[] = [];
+    for (const change of changes) {
+      const profile = await db.select().from(profiles).where(eq(profiles.userId, change.changedBy));
+      const user = profile.length > 0 ? await this.getUser(change.changedBy) : null;
+      result.push({
+        ...change,
+        changedByUser: user ? { firstName: user.firstName, lastName: user.lastName } : null,
+      });
+    }
+    return result;
+  }
+
+  async createTaskDueDateChange(change: InsertTaskDueDateChange): Promise<TaskDueDateChange> {
+    const [created] = await db.insert(taskDueDateChanges).values(change).returning();
+    return created;
+  }
+
+  // Calendar Uploads
+  async getCalendarUploads(academicYear?: number): Promise<CalendarUpload[]> {
+    if (academicYear) {
+      return await db.select().from(calendarUploads)
+        .where(eq(calendarUploads.academicYear, academicYear))
+        .orderBy(desc(calendarUploads.createdAt));
+    }
+    return await db.select().from(calendarUploads).orderBy(desc(calendarUploads.createdAt));
+  }
+
+  async createCalendarUpload(upload: InsertCalendarUpload): Promise<CalendarUpload> {
+    const [created] = await db.insert(calendarUploads).values(upload).returning();
+    return created;
+  }
+
+  async getCalendarUpload(id: number): Promise<CalendarUpload | undefined> {
+    const [upload] = await db.select().from(calendarUploads).where(eq(calendarUploads.id, id));
+    return upload;
   }
 }
 

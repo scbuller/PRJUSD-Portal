@@ -120,10 +120,11 @@ export default function Tasks() {
   const isTeacher = profile?.role === "teacher";
   const isOffice = profile?.role === "site_leader";
   const isDistrict = profile?.role === "district_admin";
+  const isClerical = profile?.role === "site_clerical";
 
   const endpoint = isDistrict
     ? "/api/tasks/all"
-    : isOffice
+    : (isOffice || isClerical)
     ? "/api/tasks/site-tasks"
     : "/api/tasks/my-tasks";
 
@@ -172,7 +173,7 @@ export default function Tasks() {
   const overdueCount = filteredTasks.filter((t) => t.isOverdue).length;
   const completedCount = filteredTasks.filter((t) => t.status === "completed").length;
 
-  const showAssignee = isOffice || isDistrict;
+  const showAssignee = isOffice || isDistrict || isClerical;
 
   return (
     <Layout>

@@ -2,7 +2,7 @@
 
 ## Overview
 
-PRJUSD Portal is a PBIS-aligned school safety and incident management platform designed for K-12 education. It allows teachers, office staff, and district administrators to log ODR-standard Office Discipline Referrals (ODRs), track interventions, view ODR analytics dashboards with drill-down filtering, generate equity reports, and optionally integrate with the Aeries Student Information System (SIS). The application uses role-based access control with three tiers: Teacher, Office, and District Admin.
+PRJUSD Portal is a PBIS-aligned school safety and incident management platform designed for K-12 education. It allows staff to log ODR-standard Office Discipline Referrals (ODRs), track interventions, view ODR analytics dashboards with drill-down filtering, generate equity reports, and optionally integrate with the Aeries Student Information System (SIS). The application uses role-based access control with seven tiers: Teacher, Site Leader (formerly Office Staff), District Admin, Student, Site Clerical, Site Security, and Site SEL.
 
 ### ODR-Related Features
 - **Office Discipline Referral (ODR) Form**: Structured Who/What/When/Where entry with standardized fields (location, motivation, admin action, time of day, others involved)
@@ -23,8 +23,9 @@ PRJUSD Portal is a PBIS-aligned school safety and incident management platform d
 - **CICO Tracking** (`/cico`): Check-In/Check-Out Tier 2 intervention plans with daily reports and goal tracking
 - **At-Risk Alerts** (`/alerts`): Automated student risk identification based on referral patterns
 - **Academic Calendar** (`/calendar`): Admin-managed school year calendar using academic year format (2025-2026, July 1 - June 30) with day type classification (school day, PD day, holiday, vacation, minimum day) for task scheduling; monthly grid view with click-to-edit and academic year label, bulk date range setting, two-step PDF calendar upload (select academic year first, then review/approve parsed events with conflict detection for existing data), list view with academic year navigation, and individual/bulk event approval for imports
-- **Tasks Module** (`/tasks`): Dedicated task management page with role-based visibility (teachers see own tasks, office staff see site tasks, district admins see all tasks). Filters for status, task type, due date range. Summary stats for open, overdue, and completed tasks.
+- **Tasks Module** (`/tasks`): Dedicated task management page with role-based visibility (teachers see own tasks, site leaders/site clerical see site tasks, district admins see all tasks). Filters for status, task type, due date range. Summary stats for open, overdue, and completed tasks. Task editing with due date validation against school calendar, status updates, and due date change audit log visible to site leaders and district admins.
 - **Universal Task System**: Cross-module task management integrated into Dashboard and Tasks module. Task types: SEL follow-up, CICO check-in, PBIS points, SEL link share, custom. Features: overdue prioritization, site-based manager view, automatic recurring task generation on school days, pluggable email reminder service (console logging by default), legacy SEL task bridging
+- **Permission Matrix** (`/settings`): Editable permission matrix for District Admins with toggle switches. 24 default features across 7 roles. Stored in `role_permissions` table with feature+role+allowed columns. Changes cascade immediately.
 
 ## User Preferences
 
@@ -59,7 +60,7 @@ Preferred communication style: Simple, everyday language.
 - **Database**: PostgreSQL via `node-postgres` (pg) driver
 - **ORM**: Drizzle ORM with PostgreSQL dialect
 - **Schema Management**: `drizzle-kit push` for schema migrations (no migration files needed for dev)
-- **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title/site), `students`, `incidents`, `interventions`, `aeries_config`, `positive_behaviors`, `cico_plans`, `cico_daily_reports`, `hall_passes`, `no_contact_pairs`, `no_contact_alerts`, `rewards_catalog`, `rewards_redemptions`, `sel_checkins`, `sel_follow_up_tasks`, `attendance_records`, `announcements`, `events`, `event_checkins`, `school_calendar`, `tasks`, `email_reminder_log`
+- **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title/site), `students`, `incidents`, `interventions`, `aeries_config`, `positive_behaviors`, `cico_plans`, `cico_daily_reports`, `hall_passes`, `no_contact_pairs`, `no_contact_alerts`, `rewards_catalog`, `rewards_redemptions`, `sel_checkins`, `sel_follow_up_tasks`, `attendance_records`, `announcements`, `events`, `event_checkins`, `school_calendar`, `tasks`, `email_reminder_log`, `role_permissions`, `task_due_date_changes`, `calendar_uploads`
 - **Enums**: PostgreSQL enums for `user_role`, `incident_type`, `intervention_type`, `incident_location`, `incident_motivation`, `admin_action`, `time_of_day`, `pass_status`, `pass_destination`, `mood_scale`, `attendance_status`, `announcement_priority`, `event_type`, `consequence_status`, `pbis_expectation`, `cico_status`, `sel_task_status`, `calendar_day_type`, `task_type`, `task_status`
 
 ### Background Services
@@ -72,7 +73,7 @@ Preferred communication style: Simple, everyday language.
 - **Session Storage**: PostgreSQL-backed sessions using `connect-pg-simple`
 - **Session Library**: `express-session` with Passport.js
 - **Auth Flow**: Users authenticate through `/api/login`, sessions are stored in the `sessions` table, user data is upserted into the `users` table on login
-- **Authorization**: Role-based access control implemented at the frontend level using the `profiles` table. The `requireAuth` middleware on the server enforces authentication on all API routes.
+- **Authorization**: Role-based access control with 7 roles (teacher, site_leader, district_admin, student, site_clerical, site_security, site_sel) implemented via `profiles` table and `role_permissions` table. The `requireAuth` middleware on the server enforces authentication on all API routes. Editable permission matrix allows district admins to toggle feature access per role.
 - **Critical Note**: The `users` and `sessions` tables in `shared/models/auth.ts` are mandatory for Replit Auth and must not be dropped.
 
 ### Storage Layer

@@ -1082,6 +1082,81 @@ export async function registerRoutes(
     }
   });
 
+  // --- Role Permissions ---
+  // Seed default permissions on startup
+  await storage.seedDefaultPermissions();
+
+  app.get("/api/role-permissions", requireAuth, async (req: any, res) => {
+    try {
+      const permissions = await storage.getRolePermissions();
+      res.json(permissions);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch role permissions" });
+    }
+  });
+
+  app.put("/api/role-permissions", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getProfile(userId);
+      if (profile?.role !== 'district_admin') {
+        return res.status(403).json({ message: "Only district admins can edit permissions" });
+      }
+      const { feature, role, allowed } = req.body;
+      if (!feature || !role || typeof allowed !== 'boolean') {
+        return res.status(400).json({ message: "Missing feature, role, or allowed fields" });
+      }
+      const result = await storage.upsertRolePermission({ feature, role, allowed, updatedBy: userId });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to update role permission" });
+    }
+  });
+
+  // --- Task Due Date Change Audit Log ---
+  app.get("/api/tasks/:taskId/due-date-changes", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const profile = await storage.getProfile(userId);
+      if (!profile || !['site_leader', 'district_admin'].includes(profile.role)) {
+        return res.status(403).json({ message: "Only site leaders and district admins can view due date changes" });
+      }
+      const taskId = parseInt(req.params.taskId);
+      if (isNaN(taskId)) return res.status(400).json({ message: "Invalid task ID" });
+      const changes = await storage.getTaskDueDateChanges(taskId);
+      res.json(changes);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch due date changes" });
+    }
+  });
+
+  // --- Calendar Uploads ---
+  app.get("/api/calendar-uploads", requireAuth, async (req: any, res) => {
+    try {
+      const year = req.query.year ? parseInt(req.query.year as string) : undefined;
+      const uploads = await storage.getCalendarUploads(year);
+      const withoutData = uploads.map(({ fileData, ...rest }) => rest);
+      res.json(withoutData);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch calendar uploads" });
+    }
+  });
+
+  app.get("/api/calendar-uploads/:id/download", requireAuth, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid upload ID" });
+      const upload = await storage.getCalendarUpload(id);
+      if (!upload) return res.status(404).json({ message: "Upload not found" });
+      const buffer = Buffer.from(upload.fileData, 'base64');
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${upload.fileName}"`);
+      res.send(buffer);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to download calendar file" });
+    }
+  });
+
   // --- Module Config ---
   app.get(api.modules.list.path, requireAuth, async (req: any, res) => {
     const configs = await storage.getModuleConfigs();
@@ -1243,7 +1318,18 @@ export async function registerRoutes(
       });
 
       events.sort((a: any, b: any) => a.calendarDate.localeCompare(b.calendarDate));
-      res.json({ events, hasExisting: existing.length > 0, existingCount: existing.length });
+
+      const fileBase64 = req.file.buffer.toString('base64');
+      const uploadRecord = await storage.createCalendarUpload({
+        academicYear: startYear,
+        fileName: req.file.originalname || 'calendar.pdf',
+        fileData: fileBase64,
+        fileSize: req.file.size || req.file.buffer.length,
+        eventsCount: parsed.length,
+        uploadedBy: userId,
+      });
+
+      res.json({ events, hasExisting: existing.length > 0, existingCount: existing.length, uploadId: uploadRecord.id });
     } catch (err: any) {
       console.error("Calendar PDF parse error:", err);
       res.status(500).json({ message: "Failed to parse calendar PDF: " + (err.message || "Unknown error") });
@@ -1406,6 +1492,7 @@ export async function registerRoutes(
     const userId = req.user.claims.sub;
     try {
       const input = api.tasks.update.input.parse(req.body);
+      const taskId = parseInt(req.params.id);
       const updates: any = {};
       if (input.status) updates.status = input.status;
       if (input.notes !== undefined) updates.notes = input.notes;
@@ -1415,7 +1502,25 @@ export async function registerRoutes(
         updates.completedAt = new Date();
         updates.completedBy = userId;
       }
-      const task = await storage.updateTask(parseInt(req.params.id), updates);
+
+      if (input.dueDate) {
+        const currentTask = await storage.getTask(taskId);
+        if (currentTask) {
+          const oldDateStr = currentTask.dueDate ? new Date(currentTask.dueDate).toISOString().slice(0, 10) : null;
+          const newDateStr = new Date(input.dueDate).toISOString().slice(0, 10);
+          if (oldDateStr !== newDateStr) {
+            await storage.createTaskDueDateChange({
+              taskId,
+              oldDueDate: currentTask.dueDate || null,
+              newDueDate: new Date(input.dueDate),
+              changedBy: userId,
+              reason: input.dueDateChangeReason || null,
+            });
+          }
+        }
+      }
+
+      const task = await storage.updateTask(taskId, updates);
       res.json(task);
     } catch (err) {
       if (err instanceof z.ZodError) return res.status(400).json(err);

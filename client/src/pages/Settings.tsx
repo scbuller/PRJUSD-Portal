@@ -20,21 +20,31 @@ import {
 } from "lucide-react";
 import StudentsList from "@/pages/StudentsList";
 import AeriesIntegration from "@/pages/AeriesIntegration";
-import type { Profile, User, ModuleConfig } from "@shared/schema";
+import type { Profile, User, ModuleConfig, RolePermission } from "@shared/schema";
 
 type StaffProfile = Profile & { user: User };
 
 const ROLE_LABELS: Record<string, string> = {
   teacher: "Teacher",
-  site_leader: "Site Leaders",
+  site_leader: "Site Leader",
   district_admin: "District Admin",
+  student: "Student",
+  site_clerical: "Site Clerical",
+  site_security: "Site Security",
+  site_sel: "Site SEL",
 };
 
 const ROLE_DESCRIPTIONS: Record<string, string> = {
   teacher: "Can submit referrals, record positive behaviors, issue hall passes, and view their own data",
   site_leader: "Can manage all referrals, view analytics, manage campus features, and access student records",
   district_admin: "Full access to all features including settings, module deployment, equity reports, and Aeries SIS",
+  student: "Can request hall passes and view their own SEL check-in trends",
+  site_clerical: "Can view referrals, manage students, handle attendance and hall passes, and manage assigned tasks",
+  site_security: "Can issue hall passes and manage no-contact safety enforcement",
+  site_sel: "Can manage SEL check-ins, CICO plans, at-risk alerts, and award PBIS points",
 };
+
+const ALL_ROLES = ['teacher', 'site_leader', 'district_admin', 'student', 'site_clerical', 'site_security', 'site_sel'];
 
 const PERMISSION_MATRIX = [
   { feature: "Submit ODR Referrals", teacher: true, site_leader: true, district_admin: true },
@@ -245,9 +255,9 @@ function StaffSettingsContent() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="teacher">Teacher</SelectItem>
-                          <SelectItem value="site_leader">Site Leaders</SelectItem>
-                          <SelectItem value="district_admin">District Admin</SelectItem>
+                          {ALL_ROLES.map(role => (
+                            <SelectItem key={role} value={role}>{ROLE_LABELS[role]}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     ) : (
@@ -267,13 +277,46 @@ function StaffSettingsContent() {
 }
 
 function RolesSettingsContent() {
+  const { data: profile } = useProfile();
+  const isDistrict = profile?.role === 'district_admin';
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const { data: permissions, isLoading } = useQuery<RolePermission[]>({
+    queryKey: ['/api/role-permissions'],
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: async ({ feature, role, allowed }: { feature: string; role: string; allowed: boolean }) => {
+      const res = await apiRequest("PUT", "/api/role-permissions", { feature, role, allowed });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/role-permissions'] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update permission.", variant: "destructive" });
+    },
+  });
+
+  const getPermission = (feature: string, role: string): boolean => {
+    if (!permissions) return false;
+    const perm = permissions.find(p => p.feature === feature && p.role === role);
+    return perm?.allowed ?? false;
+  };
+
+  const features = permissions
+    ? [...new Set(permissions.map(p => p.feature))]
+    : PERMISSION_MATRIX.map(r => r.feature);
+
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        PRJUSD Portal uses three role tiers. Permissions are based on role assignment and cannot be customized per user.
+        PRJUSD Portal uses role-based access control with seven role tiers.
+        {isDistrict && " As a District Admin, you can toggle permissions using the switches below."}
       </p>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {Object.entries(ROLE_LABELS).map(([key, label]) => (
           <Card key={key} data-testid={`card-role-${key}`}>
             <CardHeader className="pb-2">
@@ -292,49 +335,59 @@ function RolesSettingsContent() {
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">Permission Matrix</CardTitle>
-          <CardDescription>Feature access by role</CardDescription>
+          <CardDescription>
+            {isDistrict ? "Toggle switches to change feature access by role. Changes take effect immediately." : "Feature access by role"}
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="table-permissions">
-              <thead>
-                <tr className="border-b">
-                  <th className="text-left py-2 pr-4 font-medium">Feature</th>
-                  <th className="text-center py-2 px-3 font-medium">Teacher</th>
-                  <th className="text-center py-2 px-3 font-medium">Site Leader</th>
-                  <th className="text-center py-2 px-3 font-medium">District Admin</th>
-                </tr>
-              </thead>
-              <tbody>
-                {PERMISSION_MATRIX.map((row) => (
-                  <tr key={row.feature} className="border-b last:border-0">
-                    <td className="py-2 pr-4">{row.feature}</td>
-                    <td className="text-center py-2 px-3">
-                      {row.teacher ? (
-                        <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400 mx-auto" />
-                      ) : (
-                        <XCircle className="h-4 w-4 text-muted-foreground/40 mx-auto" />
-                      )}
-                    </td>
-                    <td className="text-center py-2 px-3">
-                      {row.site_leader ? (
-                        <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400 mx-auto" />
-                      ) : (
-                        <XCircle className="h-4 w-4 text-muted-foreground/40 mx-auto" />
-                      )}
-                    </td>
-                    <td className="text-center py-2 px-3">
-                      {row.district_admin ? (
-                        <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400 mx-auto" />
-                      ) : (
-                        <XCircle className="h-4 w-4 text-muted-foreground/40 mx-auto" />
-                      )}
-                    </td>
+          {isLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-8 w-full" />)}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm" data-testid="table-permissions">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-2 pr-4 font-medium min-w-[180px]">Feature</th>
+                    {ALL_ROLES.map(role => (
+                      <th key={role} className="text-center py-2 px-2 font-medium min-w-[80px]">
+                        {ROLE_LABELS[role] || role}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {features.map((feature) => (
+                    <tr key={feature} className="border-b last:border-0" data-testid={`row-permission-${feature}`}>
+                      <td className="py-2 pr-4">{feature}</td>
+                      {ALL_ROLES.map(role => {
+                        const allowed = getPermission(feature, role);
+                        return (
+                          <td key={role} className="text-center py-2 px-2">
+                            {isDistrict ? (
+                              <Switch
+                                checked={allowed}
+                                onCheckedChange={(checked) => toggleMutation.mutate({ feature, role, allowed: checked })}
+                                disabled={toggleMutation.isPending}
+                                data-testid={`switch-perm-${feature}-${role}`}
+                              />
+                            ) : (
+                              allowed ? (
+                                <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400 mx-auto" />
+                              ) : (
+                                <XCircle className="h-4 w-4 text-muted-foreground/40 mx-auto" />
+                              )
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

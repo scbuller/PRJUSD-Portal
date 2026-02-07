@@ -120,9 +120,12 @@ export default function Dashboard() {
     queryKey: ['/api/tasks/my-tasks'],
   });
 
-  const isTeacher = profile?.role === 'teacher';
-  const isOffice = profile?.role === 'site_leader';
-  const isDistrict = profile?.role === 'district_admin';
+  const role = profile?.role;
+  const isTeacher = role === 'teacher';
+  const isOffice = role === 'site_leader';
+  const isDistrict = role === 'district_admin';
+  const isClerical = role === 'site_clerical';
+  const isSel = role === 'site_sel';
   const isManager = isOffice || isDistrict;
 
   const { data: siteTasks, isLoading: loadingSiteTasks } = useQuery<any[]>({
@@ -153,7 +156,7 @@ export default function Dashboard() {
             </p>
           </div>
           
-          {(isTeacher || isOffice) && (
+          {(isTeacher || isOffice || isDistrict || isSel) && (
             <Link href="/incidents/new">
               <Button className="shadow-lg shadow-primary/20">
                 <AlertTriangle className="mr-2 h-4 w-4" />

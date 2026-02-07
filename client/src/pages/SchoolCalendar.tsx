@@ -56,6 +56,8 @@ import {
   AlertTriangle,
   FileText,
   ArrowRightLeft,
+  Download,
+  History,
 } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -764,6 +766,8 @@ export default function SchoolCalendar() {
           </motion.div>
         )}
 
+        {isAdmin && <CalendarUploadHistory academicYear={parseInt(academicYear)} />}
+
         <Card>
           <CardContent className="pt-6">
             <div className="flex flex-wrap items-center gap-4">
@@ -972,5 +976,69 @@ export default function SchoolCalendar() {
         </DialogContent>
       </Dialog>
     </Layout>
+  );
+}
+
+function CalendarUploadHistory({ academicYear }: { academicYear: number }) {
+  const { data: uploads, isLoading } = useQuery<any[]>({
+    queryKey: ['/api/calendar-uploads', academicYear],
+    queryFn: async () => {
+      const res = await fetch(`/api/calendar-uploads?year=${academicYear}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load");
+      return res.json();
+    },
+  });
+
+  const handleDownload = (uploadId: number, fileName: string) => {
+    const link = document.createElement('a');
+    link.href = `/api/calendar-uploads/${uploadId}/download`;
+    link.download = fileName;
+    link.click();
+  };
+
+  if (isLoading) return <Skeleton className="h-20 w-full rounded-xl" />;
+  if (!uploads || uploads.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <History className="h-5 w-5 text-muted-foreground" />
+          <h3 className="font-medium" data-testid="text-upload-history-title">Upload History</h3>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-2">
+          {uploads.map((upload: any) => (
+            <div
+              key={upload.id}
+              className="flex items-center justify-between gap-3 py-2 px-3 rounded-md border"
+              data-testid={`upload-history-${upload.id}`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium truncate">{upload.fileName}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {upload.eventsCount} events
+                    {upload.createdAt && ` \u2022 ${format(new Date(upload.createdAt), "MMM d, yyyy h:mm a")}`}
+                    {` \u2022 ${(upload.fileSize / 1024).toFixed(0)} KB`}
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleDownload(upload.id, upload.fileName)}
+                data-testid={`button-download-${upload.id}`}
+              >
+                <Download className="h-3.5 w-3.5 mr-1" />
+                Download
+              </Button>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
   );
 }

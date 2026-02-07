@@ -710,6 +710,7 @@ export const api = {
         notes: z.string().optional(),
         priority: z.number().optional(),
         dueDate: z.string().optional(),
+        dueDateChangeReason: z.string().optional(),
       }),
       responses: {
         200: z.custom<typeof tasks.$inferSelect>(),

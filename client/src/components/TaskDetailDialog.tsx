@@ -42,6 +42,8 @@ import {
   Users,
 } from "lucide-react";
 import { format, formatDistanceToNow, isPast } from "date-fns";
+import { useDueDateCheck } from "@/components/DueDateWarningDialog";
+import { Calendar as CalendarIcon, Edit2, History } from "lucide-react";
 
 const TASK_TYPE_CONFIG: Record<string, { label: string; icon: any; color: string }> = {
   sel_followup: { label: "SEL Follow-Up", icon: Heart, color: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300" },
@@ -175,6 +177,8 @@ export function TaskDetailDialog({ task, open, onOpenChange }: TaskDetailDialogP
   const [isConfidential, setIsConfidential] = useState(false);
   const [showContact, setShowContact] = useState(false);
   const [showReassign, setShowReassign] = useState(false);
+  const [editingDueDate, setEditingDueDate] = useState(false);
+  const [newDueDate, setNewDueDate] = useState("");
 
   const [dialogSize, setDialogSize] = useState({ width: 512, height: 0 });
   const [isResizing, setIsResizing] = useState(false);
@@ -305,6 +309,59 @@ export function TaskDetailDialog({ task, open, onOpenChange }: TaskDetailDialogP
     },
   });
 
+  const updateDueDateMutation = useMutation({
+    mutationFn: async (confirmedDate: string) => {
+      await apiRequest("PATCH", `/api/tasks/${taskId}`, { dueDate: confirmedDate });
+    },
+    onSuccess: () => {
+      invalidateAllTaskQueries();
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId, "due-date-changes"] });
+      setEditingDueDate(false);
+      setNewDueDate("");
+      toast({ title: "Due date updated" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update due date.", variant: "destructive" });
+    },
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: async (newStatus: string) => {
+      await apiRequest("PATCH", `/api/tasks/${taskId}`, { status: newStatus });
+    },
+    onSuccess: () => {
+      invalidateAllTaskQueries();
+      toast({ title: "Status updated" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
+    },
+  });
+
+  const { data: dueDateChanges } = useQuery<any[]>({
+    queryKey: ["/api/tasks", taskId, "due-date-changes"],
+    queryFn: async () => {
+      const res = await fetch(`/api/tasks/${taskId}/due-date-changes`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: open && !!taskId,
+  });
+
+  const { checkDate, checking, dialog: dueDateWarningDialog } = useDueDateCheck({
+    onDateConfirmed: (confirmedDate: string) => {
+      updateDueDateMutation.mutate(confirmedDate);
+    },
+    onCancel: () => {
+      // keep editing open
+    },
+  });
+
+  const handleSaveDueDate = () => {
+    if (!newDueDate) return;
+    checkDate(newDueDate);
+  };
+
   if (!task) return null;
 
   const sizeStyle: React.CSSProperties = {
@@ -339,7 +396,25 @@ export function TaskDetailDialog({ task, open, onOpenChange }: TaskDetailDialogP
             <div className="flex flex-col flex-1 min-h-0 gap-4">
               <div className="flex items-center gap-2 flex-wrap">
                 <Badge variant="secondary" className={`text-xs ${config.color}`}>{config.label}</Badge>
-                <Badge variant="secondary" className={`text-xs ${statusConfig.color}`}>{statusConfig.label}</Badge>
+                {!isLegacy && taskId ? (
+                  <Select
+                    value={task.status}
+                    onValueChange={(value) => updateStatusMutation.mutate(value)}
+                    disabled={updateStatusMutation.isPending}
+                  >
+                    <SelectTrigger className="h-7 w-[130px] text-xs" data-testid="select-status-trigger">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="open" data-testid="option-status-open">Open</SelectItem>
+                      <SelectItem value="in_progress" data-testid="option-status-in_progress">In Progress</SelectItem>
+                      <SelectItem value="completed" data-testid="option-status-completed">Completed</SelectItem>
+                      <SelectItem value="cancelled" data-testid="option-status-cancelled">Cancelled</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Badge variant="secondary" className={`text-xs ${statusConfig.color}`}>{statusConfig.label}</Badge>
+                )}
                 {isOverdue && (
                   <Badge variant="destructive" className="text-xs">
                     <AlertCircle className="h-3 w-3 mr-1" /> Overdue
@@ -375,13 +450,56 @@ export function TaskDetailDialog({ task, open, onOpenChange }: TaskDetailDialogP
                   </div>
                 )}
                 {task.dueDate && (
-                  <div>
+                  <div className="col-span-2 sm:col-span-1">
                     <Label className="text-xs text-muted-foreground">Due Date</Label>
-                    <p className={`mt-0.5 ${isOverdue ? "text-destructive font-medium" : ""}`} data-testid="text-task-due">
-                      <Clock className="h-3.5 w-3.5 inline mr-1" />
-                      {format(new Date(task.dueDate), "MMM d, yyyy")}
-                      {isOverdue && ` (${formatDistanceToNow(new Date(task.dueDate))} ago)`}
-                    </p>
+                    {editingDueDate && !isLegacy && taskId ? (
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <input
+                          type="date"
+                          value={newDueDate}
+                          onChange={(e) => setNewDueDate(e.target.value)}
+                          className="text-sm border rounded-md px-2 py-1 bg-background"
+                          data-testid="input-edit-due-date"
+                        />
+                        <Button
+                          size="sm"
+                          onClick={handleSaveDueDate}
+                          disabled={!newDueDate || checking || updateDueDateMutation.isPending}
+                          data-testid="button-save-due-date"
+                        >
+                          {checking || updateDueDateMutation.isPending ? "Saving..." : "Save"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => { setEditingDueDate(false); setNewDueDate(""); }}
+                          data-testid="button-cancel-due-date"
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <p className={`${isOverdue ? "text-destructive font-medium" : ""}`} data-testid="text-task-due">
+                          <Clock className="h-3.5 w-3.5 inline mr-1" />
+                          {format(new Date(task.dueDate), "MMM d, yyyy")}
+                          {isOverdue && ` (${formatDistanceToNow(new Date(task.dueDate))} ago)`}
+                        </p>
+                        {!isLegacy && taskId && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => {
+                              setEditingDueDate(true);
+                              setNewDueDate(new Date(task.dueDate).toISOString().slice(0, 10));
+                            }}
+                            data-testid="button-edit-due-date"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
                 {task.createdAt && (
@@ -427,6 +545,41 @@ export function TaskDetailDialog({ task, open, onOpenChange }: TaskDetailDialogP
                   </Button>
                 )}
               </div>
+
+              {!isLegacy && taskId && dueDateChanges && dueDateChanges.length > 0 && (
+                <div className="border-t pt-3">
+                  <h4 className="text-sm font-medium flex items-center gap-1.5 mb-2">
+                    <History className="h-4 w-4" />
+                    Due Date Change History
+                  </h4>
+                  <div className="space-y-1.5 max-h-[120px] overflow-y-auto">
+                    {dueDateChanges.map((change: any) => (
+                      <div key={change.id} className="text-xs p-2 rounded-md bg-muted/30 border" data-testid={`due-date-change-${change.id}`}>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <CalendarIcon className="h-3 w-3 shrink-0 text-muted-foreground" />
+                          <span className="text-muted-foreground">
+                            {change.oldDueDate ? format(new Date(change.oldDueDate), "MMM d, yyyy") : "No date"}
+                          </span>
+                          <span className="text-muted-foreground">&rarr;</span>
+                          <span className="font-medium">
+                            {change.newDueDate ? format(new Date(change.newDueDate), "MMM d, yyyy") : "No date"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-0.5 text-muted-foreground">
+                          <span>
+                            by {change.changedByUser ? `${change.changedByUser.firstName} ${change.changedByUser.lastName}` : "Unknown"}
+                          </span>
+                          <span>&middot;</span>
+                          <span>{change.createdAt && format(new Date(change.createdAt), "MMM d, h:mm a")}</span>
+                        </div>
+                        {change.reason && (
+                          <p className="mt-0.5 text-muted-foreground italic">Reason: {change.reason}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {showReassign && (
                 <div className="border rounded-md p-3 space-y-2">
@@ -570,6 +723,7 @@ export function TaskDetailDialog({ task, open, onOpenChange }: TaskDetailDialogP
           onOpenChange={setShowContact}
         />
       )}
+      {dueDateWarningDialog}
     </>
   );
 }
