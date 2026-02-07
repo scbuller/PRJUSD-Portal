@@ -1328,6 +1328,136 @@ export async function registerRoutes(
     }
   });
 
+  // Task Notes - FERPA-compliant with confidential filtering
+  app.get('/api/tasks/:taskId/notes', requireAuth, async (req: any, res) => {
+    try {
+      const taskId = parseInt(req.params.taskId);
+      const userId = req.user.claims.sub;
+      const allNotes = await storage.getTaskNotes(taskId);
+
+      const profile = await storage.getProfile(userId);
+      const userRole = profile?.role || 'teacher';
+      const userSite = profile?.site;
+
+      const authorProfileCache: Record<string, any> = {};
+
+      const filtered: typeof allNotes = [];
+      for (const note of allNotes) {
+        if (!note.isConfidential) {
+          filtered.push(note);
+          continue;
+        }
+        if (note.authorId === userId) {
+          filtered.push(note);
+          continue;
+        }
+        if (userRole === 'district_admin') {
+          filtered.push(note);
+          continue;
+        }
+        if (userRole === 'office' && userSite) {
+          if (!authorProfileCache[note.authorId]) {
+            authorProfileCache[note.authorId] = await storage.getProfile(note.authorId);
+          }
+          const authorProfile = authorProfileCache[note.authorId];
+          if (authorProfile?.site === userSite) {
+            filtered.push(note);
+          }
+        }
+      }
+
+      res.json(filtered);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to load notes" });
+    }
+  });
+
+  app.post('/api/tasks/:taskId/notes', requireAuth, async (req: any, res) => {
+    try {
+      const taskId = parseInt(req.params.taskId);
+      const userId = req.user.claims.sub;
+      const { content, isConfidential } = req.body;
+      if (!content || typeof content !== 'string' || content.trim().length === 0) {
+        return res.status(400).json({ message: "Note content is required" });
+      }
+      const note = await storage.createTaskNote({
+        taskId,
+        content: content.trim(),
+        authorId: userId,
+        isConfidential: isConfidential === true,
+      });
+      res.status(201).json(note);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to create note" });
+    }
+  });
+
+  // Task Reassignment
+  app.patch('/api/tasks/:id/reassign', requireAuth, async (req: any, res) => {
+    try {
+      const taskId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      const { assignTo } = req.body;
+      if (!assignTo || typeof assignTo !== 'string') {
+        return res.status(400).json({ message: "assignTo is required" });
+      }
+
+      const task = await storage.getTask(taskId);
+      if (!task) return res.status(404).json({ message: "Task not found" });
+
+      const previousAssignee = task.assignee;
+      const newAssigneeProfile = await storage.getAllStaff();
+      const newStaff = newAssigneeProfile.find(s => s.userId === assignTo);
+      const oldName = previousAssignee ? `${previousAssignee.firstName || ''} ${previousAssignee.lastName || ''}`.trim() : 'Unassigned';
+      const newName = newStaff ? `${newStaff.firstName || ''} ${newStaff.lastName || ''}`.trim() : assignTo;
+
+      await storage.createTaskNote({
+        taskId,
+        content: `Task reassigned from ${oldName} to ${newName}`,
+        authorId: userId,
+        isConfidential: false,
+      });
+
+      const updated = await storage.updateTask(taskId, { assignedTo: assignTo });
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to reassign task" });
+    }
+  });
+
+  // Staff directory for reassignment dropdown
+  app.get('/api/staff', requireAuth, async (req: any, res) => {
+    try {
+      const staff = await storage.getAllStaff();
+      res.json(staff);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to load staff" });
+    }
+  });
+
+  // Student contact info (for task contact button)
+  app.get('/api/students/:id/contact', requireAuth, async (req: any, res) => {
+    try {
+      const studentId = parseInt(req.params.id);
+      const student = await storage.getStudent(studentId);
+      if (!student) return res.status(404).json({ message: "Student not found" });
+      res.json({
+        firstName: student.firstName,
+        lastName: student.lastName,
+        studentId: student.studentId,
+        grade: student.grade,
+        parentGuardianName: student.parentGuardianName,
+        parentGuardianPhone: student.parentGuardianPhone,
+        parentGuardianEmail: student.parentGuardianEmail,
+        parentGuardianAddress: student.parentGuardianAddress,
+        emergencyContactName: student.emergencyContactName,
+        emergencyContactPhone: student.emergencyContactPhone,
+      });
+    } catch (err) {
+      res.status(500).json({ message: "Failed to load contact info" });
+    }
+  });
+
   // Seed Data
   await seedDatabase();
 

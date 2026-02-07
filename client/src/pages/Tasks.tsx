@@ -5,6 +5,7 @@ import { useProfile } from "@/hooks/use-profile";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { TaskDetailDialog } from "@/components/TaskDetailDialog";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -48,36 +49,20 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   cancelled: { label: "Cancelled", color: "bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-300" },
 };
 
-function TaskRow({ task, showAssignee = false }: { task: any; showAssignee?: boolean }) {
-  const { toast } = useToast();
+function TaskRow({ task, showAssignee = false, onSelect }: { task: any; showAssignee?: boolean; onSelect: (task: any) => void }) {
   const config = TASK_TYPE_CONFIG[task.taskType] || TASK_TYPE_CONFIG.custom;
   const statusConfig = STATUS_CONFIG[task.status] || STATUS_CONFIG.open;
   const Icon = config.icon;
   const isOverdue = task.isOverdue;
 
-  const completeMutation = useMutation({
-    mutationFn: async () => {
-      if (task.isLegacySelTask) {
-        await apiRequest("PATCH", `/api/sel-tasks/${task.sourceId}`, { status: "completed" });
-      } else {
-        await apiRequest("PATCH", `/api/tasks/${task.id}`, { status: "completed" });
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/tasks/my-tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/tasks/site-tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/tasks/all"] });
-      toast({ title: "Completed", description: "Task marked as completed." });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to complete task.", variant: "destructive" });
-    },
-  });
-
   return (
     <div
-      className={`flex items-center gap-3 p-3 rounded-md ${isOverdue ? "bg-destructive/5 border border-destructive/20" : "hover-elevate"}`}
+      className={`flex items-center gap-3 p-3 rounded-md cursor-pointer ${isOverdue ? "bg-destructive/5 border border-destructive/20" : "hover-elevate"}`}
       data-testid={`task-row-${task.id}`}
+      onClick={() => onSelect(task)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter') onSelect(task); }}
     >
       <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${config.color}`}>
         <Icon className="h-4 w-4" />
@@ -117,18 +102,6 @@ function TaskRow({ task, showAssignee = false }: { task: any; showAssignee?: boo
         <Badge variant="secondary" className={`text-xs ${statusConfig.color}`}>
           {statusConfig.label}
         </Badge>
-        {task.status !== 'completed' && task.status !== 'cancelled' && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => completeMutation.mutate()}
-            disabled={completeMutation.isPending}
-            data-testid={`button-complete-task-${task.id}`}
-          >
-            <CheckCircle2 className="h-3 w-3 mr-1" />
-            Done
-          </Button>
-        )}
       </div>
     </div>
   );
@@ -142,6 +115,7 @@ export default function Tasks() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [showFilters, setShowFilters] = useState(false);
+  const [selectedTask, setSelectedTask] = useState<any>(null);
 
   const isTeacher = profile?.role === "teacher";
   const isOffice = profile?.role === "office";
@@ -372,7 +346,7 @@ export default function Tasks() {
               ) : (
                 <div className="space-y-1" data-testid="task-list">
                   {filteredTasks.map((task: any) => (
-                    <TaskRow key={task.id} task={task} showAssignee={showAssignee} />
+                    <TaskRow key={task.id} task={task} showAssignee={showAssignee} onSelect={setSelectedTask} />
                   ))}
                 </div>
               )}
@@ -380,6 +354,12 @@ export default function Tasks() {
           </Card>
         </motion.div>
       </div>
+
+      <TaskDetailDialog
+        task={selectedTask}
+        open={!!selectedTask}
+        onOpenChange={(open) => { if (!open) setSelectedTask(null); }}
+      />
     </Layout>
   );
 }

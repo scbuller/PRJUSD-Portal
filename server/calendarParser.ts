@@ -1,7 +1,22 @@
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
-const pdf = require("pdf-parse");
+const pdfParseModule = require("pdf-parse");
+const { PDFParse } = pdfParseModule;
 import { format, eachDayOfInterval, isValid } from "date-fns";
+
+async function extractTextFromPDF(buffer: Buffer): Promise<string> {
+  const parser = new PDFParse({ data: new Uint8Array(buffer) });
+  const doc = await parser.loadPDF();
+  let fullText = "";
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const content = await page.getTextContent();
+    const pageText = content.items.map((item: any) => item.str).join(" ");
+    fullText += pageText + "\n";
+  }
+  await parser.destroy();
+  return fullText;
+}
 
 export interface ParsedCalendarEvent {
   calendarDate: string;
@@ -99,8 +114,7 @@ function parseDateRange(text: string, schoolYear: { startYear: number; endYear: 
 }
 
 export async function parseCalendarPDF(buffer: Buffer): Promise<ParsedCalendarEvent[]> {
-  const data = await pdf(buffer);
-  const text = data.text;
+  const text = await extractTextFromPDF(buffer);
   const events: ParsedCalendarEvent[] = [];
   const seenDates = new Set<string>();
 

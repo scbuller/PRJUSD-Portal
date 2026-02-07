@@ -5,7 +5,7 @@ import {
   cicoPlans, cicoDailyReports,
   hallPasses, noContactPairs, noContactAlerts, rewardsCatalog, rewardsRedemptions,
   selCheckins, selFollowUpTasks, attendanceRecords, announcements, events, eventCheckins, moduleConfig,
-  schoolCalendar, tasks, emailReminderLog,
+  schoolCalendar, tasks, taskNotes, emailReminderLog,
   getCalpadsFederalRaceCategory,
   type User, type UpsertUser, type Profile, type InsertProfile,
   type Student, type InsertStudent, type Incident, type InsertIncident,
@@ -21,7 +21,7 @@ import {
   type SelCheckin, type InsertSelCheckin,
   type SelFollowUpTask, type InsertSelFollowUpTask,
   type SchoolCalendarDay, type InsertSchoolCalendarDay,
-  type Task, type InsertTask, type TaskWithDetails,
+  type Task, type InsertTask, type TaskWithDetails, type TaskNote, type InsertTaskNote, type TaskNoteWithAuthor,
   type AttendanceRecord, type InsertAttendanceRecord,
   type Announcement, type InsertAnnouncement,
   type Event, type InsertEvent,
@@ -214,6 +214,13 @@ export interface IStorage extends IAuthStorage {
   getOverdueTasks(): Promise<TaskWithDetails[]>;
   getTasksDueSoon(daysBefore: number): Promise<TaskWithDetails[]>;
   getProfilesBySite(site: string): Promise<(Profile & { user: User })[]>;
+
+  // Task Notes
+  getTaskNotes(taskId: number): Promise<TaskNoteWithAuthor[]>;
+  createTaskNote(note: InsertTaskNote): Promise<TaskNote>;
+
+  // Staff directory for reassignment
+  getAllStaff(): Promise<{ userId: string; firstName: string | null; lastName: string | null; role: string; site: string | null }[]>;
 
   // Email Reminder Log
   hasReminderBeenSent(taskId: number, reminderType: string): Promise<boolean>;
@@ -1674,6 +1681,47 @@ export class DatabaseStorage implements IStorage {
     .innerJoin(users, eq(profiles.userId, users.id))
     .where(eq(profiles.site, site));
     return results as (Profile & { user: User })[];
+  }
+
+  // Task Notes
+  async getTaskNotes(taskId: number): Promise<TaskNoteWithAuthor[]> {
+    const results = await db.select({
+      id: taskNotes.id,
+      taskId: taskNotes.taskId,
+      content: taskNotes.content,
+      authorId: taskNotes.authorId,
+      isConfidential: taskNotes.isConfidential,
+      createdAt: taskNotes.createdAt,
+      author: {
+        firstName: users.firstName,
+        lastName: users.lastName,
+      },
+    })
+    .from(taskNotes)
+    .leftJoin(users, eq(taskNotes.authorId, users.id))
+    .where(eq(taskNotes.taskId, taskId))
+    .orderBy(desc(taskNotes.createdAt));
+    return results as TaskNoteWithAuthor[];
+  }
+
+  async createTaskNote(note: InsertTaskNote): Promise<TaskNote> {
+    const [created] = await db.insert(taskNotes).values(note).returning();
+    return created;
+  }
+
+  // Staff directory
+  async getAllStaff(): Promise<{ userId: string; firstName: string | null; lastName: string | null; role: string; site: string | null }[]> {
+    const results = await db.select({
+      userId: profiles.userId,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      role: profiles.role,
+      site: profiles.site,
+    })
+    .from(profiles)
+    .innerJoin(users, eq(profiles.userId, users.id))
+    .orderBy(users.lastName, users.firstName);
+    return results as { userId: string; firstName: string | null; lastName: string | null; role: string; site: string | null }[];
   }
 
   // Email Reminder Log

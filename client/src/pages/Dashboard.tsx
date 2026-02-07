@@ -1,12 +1,13 @@
+import { useState } from "react";
 import { useProfile } from "@/hooks/use-profile";
 import { useAuth } from "@/hooks/use-auth";
 import { Layout } from "@/components/Layout";
 import { StatCard } from "@/components/StatCard";
 import { DashboardCharts } from "@/components/DashboardCharts";
+import { TaskDetailDialog } from "@/components/TaskDetailDialog";
 import { useIncidents } from "@/hooks/use-incidents";
 import { useInterventions } from "@/hooks/use-interventions";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useQuery } from "@tanstack/react-query";
 import { 
   Users, 
   AlertTriangle, 
@@ -41,38 +42,23 @@ const TASK_TYPE_CONFIG: Record<string, { label: string; icon: any; color: string
   custom: { label: "Task", icon: ListTodo, color: "bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-300" },
 };
 
-function TaskCard({ task, showAssignee = false }: { task: any; showAssignee?: boolean }) {
-  const { toast } = useToast();
+function TaskCard({ task, showAssignee = false, onSelect }: { task: any; showAssignee?: boolean; onSelect: (task: any) => void }) {
   const config = TASK_TYPE_CONFIG[task.taskType] || TASK_TYPE_CONFIG.custom;
   const Icon = config.icon;
   const isOverdue = task.isOverdue;
 
-  const completeMutation = useMutation({
-    mutationFn: async () => {
-      if (task.isLegacySelTask) {
-        await apiRequest("PATCH", `/api/sel-tasks/${task.sourceId}`, { status: "completed" });
-      } else {
-        await apiRequest("PATCH", `/api/tasks/${task.id}`, { status: "completed" });
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/tasks/my-tasks'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/tasks/site-tasks'] });
-      toast({ title: "Task completed" });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to complete task. Please try again.", variant: "destructive" });
-    },
-  });
-
   return (
     <div
-      className={`flex items-start gap-3 p-3 rounded-lg border transition-colors ${
+      className={`flex items-start gap-3 p-3 rounded-lg border transition-colors cursor-pointer ${
         isOverdue
           ? "border-destructive/50 bg-destructive/5"
           : "border-border hover:bg-muted/50"
       }`}
       data-testid={`task-card-${task.id}`}
+      onClick={() => onSelect(task)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter') onSelect(task); }}
     >
       <div className={`p-2 rounded-md mt-0.5 ${config.color}`}>
         <Icon className="h-4 w-4" />
@@ -115,18 +101,7 @@ function TaskCard({ task, showAssignee = false }: { task: any; showAssignee?: bo
               </span>
             )}
           </div>
-          {task.status !== 'completed' && task.status !== 'cancelled' && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => completeMutation.mutate()}
-              disabled={completeMutation.isPending}
-              data-testid={`button-complete-task-${task.id}`}
-            >
-              <CheckCircle2 className="h-3 w-3 mr-1" />
-              Done
-            </Button>
-          )}
+          <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
         </div>
       </div>
     </div>
@@ -136,6 +111,7 @@ function TaskCard({ task, showAssignee = false }: { task: any; showAssignee?: bo
 export default function Dashboard() {
   const { user } = useAuth();
   const { data: profile, isLoading: loadingProfile } = useProfile();
+  const [selectedTask, setSelectedTask] = useState<any>(null);
   
   const { data: recentIncidents } = useIncidents();
   const { data: interventions } = useInterventions();
@@ -241,10 +217,10 @@ export default function Dashboard() {
               </div>
               <div className="space-y-2" data-testid="my-tasks-list">
                 {overdueTasks.map((task: any) => (
-                  <TaskCard key={task.id} task={task} />
+                  <TaskCard key={task.id} task={task} onSelect={setSelectedTask} />
                 ))}
                 {upcomingTasks.slice(0, 5).map((task: any) => (
-                  <TaskCard key={task.id} task={task} />
+                  <TaskCard key={task.id} task={task} onSelect={setSelectedTask} />
                 ))}
                 {upcomingTasks.length > 5 && (
                   <p className="text-sm text-muted-foreground text-center pt-2">
@@ -282,10 +258,10 @@ export default function Dashboard() {
               </div>
               <div className="space-y-2" data-testid="site-tasks-list">
                 {siteOverdueTasks.map((task: any) => (
-                  <TaskCard key={task.id} task={task} showAssignee />
+                  <TaskCard key={task.id} task={task} showAssignee onSelect={setSelectedTask} />
                 ))}
                 {siteOpenTasks.filter((t: any) => !t.isOverdue).slice(0, 5).map((task: any) => (
-                  <TaskCard key={task.id} task={task} showAssignee />
+                  <TaskCard key={task.id} task={task} showAssignee onSelect={setSelectedTask} />
                 ))}
                 {siteOpenTasks.filter((t: any) => !t.isOverdue).length > 5 && (
                   <p className="text-sm text-muted-foreground text-center pt-2">
@@ -386,6 +362,11 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+      <TaskDetailDialog
+        task={selectedTask}
+        open={!!selectedTask}
+        onOpenChange={(open) => { if (!open) setSelectedTask(null); }}
+      />
     </Layout>
   );
 }

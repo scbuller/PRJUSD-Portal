@@ -137,6 +137,12 @@ export const students = pgTable("students", {
   plan504Status: boolean("plan_504_status").default(false),
   elStatus: boolean("el_status").default(false),
   aeriesId: text("aeries_id"),
+  parentGuardianName: text("parent_guardian_name"),
+  parentGuardianPhone: text("parent_guardian_phone"),
+  parentGuardianEmail: text("parent_guardian_email"),
+  parentGuardianAddress: text("parent_guardian_address"),
+  emergencyContactName: text("emergency_contact_name"),
+  emergencyContactPhone: text("emergency_contact_phone"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -350,6 +356,16 @@ export const tasks = pgTable("tasks", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Task Notes (multi-note support with FERPA confidential flag)
+export const taskNotes = pgTable("task_notes", {
+  id: serial("id").primaryKey(),
+  taskId: integer("task_id").notNull().references(() => tasks.id),
+  content: text("content").notNull(),
+  authorId: varchar("author_id").notNull(),
+  isConfidential: boolean("is_confidential").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Email reminder log (to prevent duplicate sends)
 export const emailReminderLog = pgTable("email_reminder_log", {
   id: serial("id").primaryKey(),
@@ -521,6 +537,7 @@ export const insertSelCheckinSchema = createInsertSchema(selCheckins).omit({ id:
 export const insertSelFollowUpTaskSchema = createInsertSchema(selFollowUpTasks).omit({ id: true, createdAt: true, completedAt: true });
 export const insertSchoolCalendarSchema = createInsertSchema(schoolCalendar).omit({ id: true, createdAt: true });
 export const insertTaskSchema = createInsertSchema(tasks).omit({ id: true, createdAt: true, completedAt: true, completedBy: true });
+export const insertTaskNoteSchema = createInsertSchema(taskNotes).omit({ id: true, createdAt: true });
 export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords).omit({ id: true, createdAt: true, recordedBy: true, aeriesSynced: true });
 export const insertAnnouncementSchema = createInsertSchema(announcements).omit({ id: true, createdAt: true, authorId: true });
 export const insertEventSchema = createInsertSchema(events).omit({ id: true, createdAt: true, createdBy: true });
@@ -561,6 +578,9 @@ export type SchoolCalendarDay = typeof schoolCalendar.$inferSelect;
 export type InsertSchoolCalendarDay = z.infer<typeof insertSchoolCalendarSchema>;
 export type Task = typeof tasks.$inferSelect;
 export type InsertTask = z.infer<typeof insertTaskSchema>;
+export type TaskNote = typeof taskNotes.$inferSelect;
+export type InsertTaskNote = z.infer<typeof insertTaskNoteSchema>;
+export type TaskNoteWithAuthor = TaskNote & { author?: { firstName: string | null; lastName: string | null } | null };
 export type TaskWithDetails = Task & { student?: Student | null; assignee?: { firstName: string | null; lastName: string | null; email?: string | null } | null };
 export type AttendanceRecord = typeof attendanceRecords.$inferSelect;
 export type InsertAttendanceRecord = z.infer<typeof insertAttendanceRecordSchema>;
