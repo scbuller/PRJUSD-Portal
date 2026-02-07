@@ -35,6 +35,8 @@ import {
   Scan,
   Shield,
   Calendar,
+  User,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +44,13 @@ import {
   SheetContent,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -266,11 +275,8 @@ export function Layout({ children }: { children: ReactNode }) {
           {/* Desktop: spacer on left */}
           <div className="hidden md:block" />
 
-          {/* Right side: user info + theme toggle + logout */}
+          {/* Right side: user dropdown + theme toggle */}
           <div className="flex items-center gap-1">
-            <span className="text-sm text-muted-foreground mr-2 hidden sm:inline truncate max-w-[200px]" data-testid="text-header-username">
-              {user?.firstName} {user?.lastName}
-            </span>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -284,19 +290,63 @@ export function Layout({ children }: { children: ReactNode }) {
               </TooltipTrigger>
               <TooltipContent>{theme === "dark" ? "Light mode" : "Dark mode"}</TooltipContent>
             </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="gap-2" data-testid="button-user-dropdown">
+                  <Avatar className="h-7 w-7">
+                    <AvatarImage src={user?.profileImageUrl || undefined} />
+                    <AvatarFallback className="text-xs">{user?.firstName?.[0]}{user?.lastName?.[0]}</AvatarFallback>
+                  </Avatar>
+                  <span className="text-sm hidden sm:inline truncate max-w-[160px]" data-testid="text-header-username">
+                    {user?.firstName} {user?.lastName}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem asChild>
+                  <Link href="/profile" className="flex items-center gap-2 cursor-pointer" data-testid="dropdown-my-profile">
+                    <User className="h-4 w-4" />
+                    My Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/my-assets" className="flex items-center gap-2 cursor-pointer" data-testid="dropdown-my-assets">
+                    <Laptop className="h-4 w-4" />
+                    My Assets
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/my-tickets" className="flex items-center gap-2 cursor-pointer" data-testid="dropdown-my-tickets">
+                    <Ticket className="h-4 w-4" />
+                    My Tickets
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/my-calendar" className="flex items-center gap-2 cursor-pointer" data-testid="dropdown-my-calendar">
+                    <Calendar className="h-4 w-4" />
+                    Calendar
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/settings" className="flex items-center gap-2 cursor-pointer" data-testid="dropdown-settings">
+                    <Settings className="h-4 w-4" />
+                    Settings
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="flex items-center gap-2 cursor-pointer text-destructive focus:text-destructive"
                   onClick={() => logout()}
-                  data-testid="button-header-logout"
+                  data-testid="dropdown-logout"
                 >
                   <LogOut className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Log out</TooltipContent>
-            </Tooltip>
+                  Log Out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 

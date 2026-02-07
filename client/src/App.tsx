@@ -40,6 +40,10 @@ import ItAuditSessions from "@/pages/ItAuditSessions";
 import ItCompliance from "@/pages/ItCompliance";
 import ItClassroomLoaners from "@/pages/ItClassroomLoaners";
 import ItCalendarReservations from "@/pages/ItCalendarReservations";
+import MyProfile from "@/pages/MyProfile";
+import MyAssets from "@/pages/MyAssets";
+import MyTickets from "@/pages/MyTickets";
+import MyCalendar from "@/pages/MyCalendar";
 import NotFound from "@/pages/NotFound";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -164,6 +168,20 @@ function Router() {
       </Route>
       <Route path="/it/calendar">
         <ProtectedRoute component={ItCalendarReservations} />
+      </Route>
+
+      {/* User Profile Routes */}
+      <Route path="/profile">
+        <ProtectedRoute component={MyProfile} />
+      </Route>
+      <Route path="/my-assets">
+        <ProtectedRoute component={MyAssets} />
+      </Route>
+      <Route path="/my-tickets">
+        <ProtectedRoute component={MyTickets} />
+      </Route>
+      <Route path="/my-calendar">
+        <ProtectedRoute component={MyCalendar} />
       </Route>
 
       {/* Fallback */}
