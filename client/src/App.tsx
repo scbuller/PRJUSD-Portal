@@ -27,6 +27,7 @@ import Announcements from "@/pages/Announcements";
 import EventCheckin from "@/pages/EventCheckin";
 import NoContact from "@/pages/NoContact";
 import SchoolCalendar from "@/pages/SchoolCalendar";
+import Tasks from "@/pages/Tasks";
 import SettingsPage from "@/pages/Settings";
 import NotFound from "@/pages/NotFound";
 
@@ -111,6 +112,9 @@ function Router() {
       </Route>
       <Route path="/calendar">
         <ProtectedRoute component={SchoolCalendar} />
+      </Route>
+      <Route path="/tasks">
+        <ProtectedRoute component={Tasks} />
       </Route>
       <Route path="/settings/:tab?">
         <ProtectedRoute component={SettingsPage} />

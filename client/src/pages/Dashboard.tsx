@@ -49,7 +49,11 @@ function TaskCard({ task, showAssignee = false }: { task: any; showAssignee?: bo
 
   const completeMutation = useMutation({
     mutationFn: async () => {
-      await apiRequest("PATCH", `/api/tasks/${task.id}`, { status: "completed" });
+      if (task.isLegacySelTask) {
+        await apiRequest("PATCH", `/api/sel-tasks/${task.sourceId}`, { status: "completed" });
+      } else {
+        await apiRequest("PATCH", `/api/tasks/${task.id}`, { status: "completed" });
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/tasks/my-tasks'] });

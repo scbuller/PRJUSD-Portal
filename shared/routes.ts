@@ -635,7 +635,7 @@ export const api = {
     },
   },
 
-  // School Calendar
+  // Academic Calendar
   calendar: {
     list: {
       method: 'GET' as const,
@@ -683,6 +683,13 @@ export const api = {
     siteTasks: {
       method: 'GET' as const,
       path: '/api/tasks/site-tasks' as const,
+      responses: {
+        200: z.array(z.custom<any>()),
+      },
+    },
+    allTasks: {
+      method: 'GET' as const,
+      path: '/api/tasks/all' as const,
       responses: {
         200: z.array(z.custom<any>()),
       },

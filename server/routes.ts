@@ -6,6 +6,8 @@ import { api } from "@shared/routes";
 import { z } from "zod";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import PDFDocument from "pdfkit";
+import multer from "multer";
+import { parseCalendarPDF } from "./calendarParser";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -1109,7 +1111,7 @@ export async function registerRoutes(
     }
   });
 
-  // --- School Calendar ---
+  // --- Academic Calendar ---
   app.get(api.calendar.list.path, requireAuth, async (req: any, res) => {
     const filters: any = {};
     if (req.query.month) filters.month = req.query.month;
@@ -1157,6 +1159,37 @@ export async function registerRoutes(
     res.json({ isSchoolDay: isSchool });
   });
 
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+  app.post('/api/calendar/upload', requireAuth, upload.single('file'), async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (profile?.role !== 'district_admin' && profile?.role !== 'office') {
+      return res.status(403).json({ message: "Only office staff and district admins can upload calendars" });
+    }
+    if (!req.file) {
+      return res.status(400).json({ message: "No file uploaded" });
+    }
+    try {
+      const events = await parseCalendarPDF(req.file.buffer);
+      if (events.length === 0) {
+        return res.status(400).json({ message: "No calendar events could be parsed from the PDF" });
+      }
+      const daysToInsert = events.map((e: any) => ({
+        calendarDate: e.calendarDate,
+        dayType: e.dayType,
+        description: e.description,
+        site: profile?.site || null,
+        createdBy: userId,
+      }));
+      const results = await storage.bulkUpsertSchoolCalendarDays(daysToInsert);
+      res.json({ parsed: events.length, saved: results.length, events });
+    } catch (err: any) {
+      console.error("Calendar PDF parse error:", err);
+      res.status(500).json({ message: "Failed to parse calendar PDF: " + (err.message || "Unknown error") });
+    }
+  });
+
   // --- Universal Tasks ---
   app.get(api.tasks.myTasks.path, requireAuth, async (req: any, res) => {
     const userId = req.user.claims.sub;
@@ -1164,8 +1197,41 @@ export async function registerRoutes(
     if (req.query.status) filters.status = req.query.status;
     if (req.query.taskType) filters.taskType = req.query.taskType;
     const myTasks = await storage.getTasks(filters);
+
+    const selFollowUps = await storage.getSelFollowUpTasks({ assignedTo: userId });
+    const universalSelSourceIds = new Set(
+      myTasks.filter((t: any) => t.taskType === 'sel_followup' && t.sourceId).map((t: any) => t.sourceId)
+    );
+    const unbridgedSelTasks = selFollowUps
+      .filter((s: any) => !universalSelSourceIds.has(s.id))
+      .filter((s: any) => {
+        if (req.query.status && s.status !== req.query.status) return false;
+        if (req.query.taskType && req.query.taskType !== 'sel_followup') return false;
+        return true;
+      })
+      .map((s: any) => ({
+        id: `sel-${s.id}`,
+        taskType: 'sel_followup',
+        title: `SEL Follow-Up: ${(s.reason || '').substring(0, 50)}`,
+        description: s.reason,
+        assignedTo: s.assignedTo,
+        studentId: s.studentId,
+        sourceId: s.id,
+        status: s.status === 'completed' ? 'completed' : s.status === 'in_progress' ? 'in_progress' : 'open',
+        priority: 1,
+        dueDate: s.dueDate,
+        notes: s.notes,
+        createdBy: s.createdBy,
+        completedAt: s.completedAt,
+        createdAt: s.createdAt,
+        student: s.student || null,
+        assignee: null,
+        isLegacySelTask: true,
+      }));
+
+    const allTasks = [...myTasks, ...unbridgedSelTasks];
     const now = new Date();
-    const enriched = myTasks.map((t: any) => ({
+    const enriched = allTasks.map((t: any) => ({
       ...t,
       isOverdue: t.dueDate && new Date(t.dueDate) < now && t.status !== 'completed' && t.status !== 'cancelled',
     }));
@@ -1192,6 +1258,31 @@ export async function registerRoutes(
     const siteTasks = await storage.getTasksBySite(profile.site, filters);
     const now = new Date();
     const enriched = siteTasks.map((t: any) => ({
+      ...t,
+      isOverdue: t.dueDate && new Date(t.dueDate) < now && t.status !== 'completed' && t.status !== 'cancelled',
+    }));
+    enriched.sort((a: any, b: any) => {
+      if (a.isOverdue && !b.isOverdue) return -1;
+      if (!a.isOverdue && b.isOverdue) return 1;
+      if (a.dueDate && b.dueDate) return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+      return (b.priority || 0) - (a.priority || 0);
+    });
+    res.json(enriched);
+  });
+
+  app.get(api.tasks.allTasks.path, requireAuth, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const profile = await storage.getProfile(userId);
+    if (!profile || profile.role !== 'district_admin') {
+      return res.status(403).json({ message: "Only district admins can view all tasks" });
+    }
+    const filters: any = {};
+    if (req.query.status) filters.status = req.query.status;
+    if (req.query.taskType) filters.taskType = req.query.taskType;
+    if (req.query.assignedTo) filters.assignedTo = req.query.assignedTo;
+    const allTasks = await storage.getTasks(filters);
+    const now = new Date();
+    const enriched = allTasks.map((t: any) => ({
       ...t,
       isOverdue: t.dueDate && new Date(t.dueDate) < now && t.status !== 'completed' && t.status !== 'cancelled',
     }));

@@ -317,7 +317,7 @@ export const selFollowUpTasks = pgTable("sel_follow_up_tasks", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// School Calendar
+// Academic Calendar
 export const schoolCalendar = pgTable("school_calendar", {
   id: serial("id").primaryKey(),
   calendarDate: date("calendar_date").notNull().unique(),

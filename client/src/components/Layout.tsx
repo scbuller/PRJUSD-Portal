@@ -22,6 +22,7 @@ import {
   Megaphone,
   CalendarDays,
   Settings,
+  ListTodo,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -98,7 +99,8 @@ export function Layout({ children }: { children: ReactNode }) {
       <NavItem href="/announcements" icon={Megaphone} label="Announcements" />
       <NavItem href="/events" icon={CalendarDays} label="Events" />
 
-      <NavItem href="/calendar" icon={CalendarDays} label="School Calendar" />
+      <NavItem href="/calendar" icon={CalendarDays} label="Academic Calendar" />
+      <NavItem href="/tasks" icon={ListTodo} label="Tasks" />
 
       {(isOffice || isDistrict) && (
         <>

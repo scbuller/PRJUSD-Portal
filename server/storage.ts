@@ -198,7 +198,7 @@ export interface IStorage extends IAuthStorage {
   getModuleConfigs(): Promise<ModuleConfig[]>;
   upsertModuleConfig(config: InsertModuleConfig): Promise<ModuleConfig>;
 
-  // School Calendar
+  // Academic Calendar
   getSchoolCalendar(filters?: { month?: string; year?: string; site?: string }): Promise<SchoolCalendarDay[]>;
   getSchoolCalendarDay(date: string): Promise<SchoolCalendarDay | undefined>;
   upsertSchoolCalendarDay(day: InsertSchoolCalendarDay): Promise<SchoolCalendarDay>;
@@ -1389,7 +1389,7 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  // School Calendar
+  // Academic Calendar
   async getSchoolCalendar(filters?: { month?: string; year?: string; site?: string }): Promise<SchoolCalendarDay[]> {
     const conditions: any[] = [];
     if (filters?.site) conditions.push(or(eq(schoolCalendar.site, filters.site), sql`${schoolCalendar.site} IS NULL`));

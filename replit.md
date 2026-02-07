@@ -22,8 +22,9 @@ PRJUSD Portal is a PBIS-aligned school safety and incident management platform d
 - **Positive Behaviors** (`/positive-behaviors`): PBIS positive behavior recognition with point awards and leaderboard
 - **CICO Tracking** (`/cico`): Check-In/Check-Out Tier 2 intervention plans with daily reports and goal tracking
 - **At-Risk Alerts** (`/alerts`): Automated student risk identification based on referral patterns
-- **School Calendar** (`/calendar`): Admin-managed school year calendar with day type classification (school day, PD day, holiday, vacation, minimum day) for task scheduling; monthly view with click-to-edit and bulk date range setting
-- **Universal Task System**: Cross-module task management integrated into Dashboard. Task types: SEL follow-up, CICO check-in, PBIS points, SEL link share, custom. Features: overdue prioritization, site-based manager view, automatic recurring task generation on school days, pluggable email reminder service (console logging by default)
+- **Academic Calendar** (`/calendar`): Admin-managed school year calendar with day type classification (school day, PD day, holiday, vacation, minimum day) for task scheduling; monthly grid view with click-to-edit, bulk date range setting, PDF calendar upload with auto-parsing of events, and event list view toggle
+- **Tasks Module** (`/tasks`): Dedicated task management page with role-based visibility (teachers see own tasks, office staff see site tasks, district admins see all tasks). Filters for status, task type, due date range. Summary stats for open, overdue, and completed tasks.
+- **Universal Task System**: Cross-module task management integrated into Dashboard and Tasks module. Task types: SEL follow-up, CICO check-in, PBIS points, SEL link share, custom. Features: overdue prioritization, site-based manager view, automatic recurring task generation on school days, pluggable email reminder service (console logging by default), legacy SEL task bridging
 
 ## User Preferences
 
