@@ -66,6 +66,9 @@ const PERMISSION_MATRIX = [
   { feature: "Manage Staff Roles", teacher: false, site_leader: false, district_admin: true },
   { feature: "Module Deployment", teacher: false, site_leader: false, district_admin: true },
   { feature: "Aeries SIS Integration", teacher: false, site_leader: false, district_admin: true },
+  { feature: "View Assigned Devices", teacher: true, site_leader: true, district_admin: true },
+  { feature: "View AUP Status", teacher: true, site_leader: true, district_admin: true },
+  { feature: "Manage AUP", teacher: false, site_leader: true, district_admin: true },
 ];
 
 const DEFAULT_MODULES = [

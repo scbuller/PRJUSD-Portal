@@ -552,6 +552,66 @@ export const calendarUploads = pgTable("calendar_uploads", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const deviceTypeEnum = pgEnum('device_type', ['chromebook', 'ipad', 'laptop', 'hotspot', 'calculator', 'other']);
+export const deviceStatusEnum = pgEnum('device_status', ['available', 'assigned', 'damaged', 'lost', 'retired']);
+export const aupTypeEnum = pgEnum('aup_type', ['student', 'staff']);
+export const aupSignatureStatusEnum = pgEnum('aup_signature_status', ['signed', 'pending', 'expired']);
+export const insuranceStatusEnum = pgEnum('insurance_status', ['active', 'expired', 'cancelled', 'pending']);
+
+export const devices = pgTable("devices", {
+  id: serial("id").primaryKey(),
+  deviceName: text("device_name").notNull(),
+  deviceType: deviceTypeEnum("device_type").notNull(),
+  serialNumber: text("serial_number"),
+  assetTag: text("asset_tag"),
+  status: deviceStatusEnum("status").default("available").notNull(),
+  assignedToUserId: varchar("assigned_to_user_id"),
+  assignedToStudentId: integer("assigned_to_student_id"),
+  checkoutDate: timestamp("checkout_date"),
+  returnDate: timestamp("return_date"),
+  notes: text("notes"),
+  site: text("site"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const aupDocuments = pgTable("aup_documents", {
+  id: serial("id").primaryKey(),
+  academicYear: integer("academic_year").notNull(),
+  aupType: aupTypeEnum("aup_type").notNull(),
+  title: text("title").notNull(),
+  fileName: text("file_name").notNull(),
+  fileData: text("file_data").notNull(),
+  fileSize: integer("file_size").notNull(),
+  uploadedBy: varchar("uploaded_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const aupSignatures = pgTable("aup_signatures", {
+  id: serial("id").primaryKey(),
+  aupDocumentId: integer("aup_document_id").notNull(),
+  userId: varchar("user_id"),
+  studentId: integer("student_id"),
+  signerType: aupTypeEnum("signer_type").notNull(),
+  academicYear: integer("academic_year").notNull(),
+  signedAt: timestamp("signed_at").defaultNow(),
+  signedByName: text("signed_by_name"),
+  status: aupSignatureStatusEnum("status").default("signed").notNull(),
+});
+
+export const insurancePlans = pgTable("insurance_plans", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull(),
+  academicYear: integer("academic_year").notNull(),
+  planType: text("plan_type").notNull(),
+  provider: text("provider"),
+  status: insuranceStatusEnum("status").default("active").notNull(),
+  coverageStart: date("coverage_start"),
+  coverageEnd: date("coverage_end"),
+  policyNumber: text("policy_number"),
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Schemas
 export const insertRolePermissionSchema = createInsertSchema(rolePermissions).omit({ id: true, updatedAt: true });
 export const insertTaskDueDateChangeSchema = createInsertSchema(taskDueDateChanges).omit({ id: true, createdAt: true });
@@ -578,6 +638,10 @@ export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords
 export const insertAnnouncementSchema = createInsertSchema(announcements).omit({ id: true, createdAt: true, authorId: true });
 export const insertEventSchema = createInsertSchema(events).omit({ id: true, createdAt: true, createdBy: true });
 export const insertEventCheckinSchema = createInsertSchema(eventCheckins).omit({ id: true, checkedInAt: true, checkedInBy: true });
+export const insertDeviceSchema = createInsertSchema(devices).omit({ id: true, createdAt: true });
+export const insertAupDocumentSchema = createInsertSchema(aupDocuments).omit({ id: true, createdAt: true });
+export const insertAupSignatureSchema = createInsertSchema(aupSignatures).omit({ id: true, signedAt: true });
+export const insertInsurancePlanSchema = createInsertSchema(insurancePlans).omit({ id: true, createdAt: true });
 
 // Types
 export type Profile = typeof profiles.$inferSelect;
@@ -635,6 +699,14 @@ export type InsertTaskDueDateChange = z.infer<typeof insertTaskDueDateChangeSche
 export type TaskDueDateChangeWithUser = TaskDueDateChange & { changedByUser?: { firstName: string | null; lastName: string | null } | null };
 export type CalendarUpload = typeof calendarUploads.$inferSelect;
 export type InsertCalendarUpload = z.infer<typeof insertCalendarUploadSchema>;
+export type Device = typeof devices.$inferSelect;
+export type InsertDevice = z.infer<typeof insertDeviceSchema>;
+export type AupDocument = typeof aupDocuments.$inferSelect;
+export type InsertAupDocument = z.infer<typeof insertAupDocumentSchema>;
+export type AupSignature = typeof aupSignatures.$inferSelect;
+export type InsertAupSignature = z.infer<typeof insertAupSignatureSchema>;
+export type InsurancePlan = typeof insurancePlans.$inferSelect;
+export type InsertInsurancePlan = z.infer<typeof insertInsurancePlanSchema>;
 
 // Custom Types for API
 export type IncidentWithStudent = Incident & { student: Student; reporter?: { firstName: string | null; lastName: string | null } };
@@ -649,6 +721,10 @@ export type SelFollowUpTaskWithDetails = SelFollowUpTask & { student: Student; a
 export type AttendanceRecordWithStudent = AttendanceRecord & { student: Student };
 export type RewardsRedemptionWithDetails = RewardsRedemption & { student: Student; reward: RewardItem };
 export type EventWithCheckins = Event & { checkinCount?: number };
+export type DeviceWithAssignee = Device & { assignedUser?: { firstName: string | null; lastName: string | null } | null; assignedStudent?: Student | null };
+export type AupDocumentWithSignatureCount = AupDocument & { signatureCount?: number };
+export type AupSignatureWithDetails = AupSignature & { document?: AupDocument | null; signer?: { firstName: string | null; lastName: string | null } | null };
+export type InsurancePlanWithStudent = InsurancePlan & { student: Student };
 
 export const CALPADS_RACE_CODES: Record<string, string> = {
   '100': 'American Indian or Alaska Native',

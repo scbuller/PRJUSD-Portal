@@ -30,7 +30,12 @@ import {
   type ModuleConfig, type InsertModuleConfig,
   type RolePermission, type InsertRolePermission,
   type TaskDueDateChange, type InsertTaskDueDateChange, type TaskDueDateChangeWithUser,
-  type CalendarUpload, type InsertCalendarUpload
+  type CalendarUpload, type InsertCalendarUpload,
+  devices, aupDocuments, aupSignatures, insurancePlans,
+  type Device, type InsertDevice, type DeviceWithAssignee,
+  type AupDocument, type InsertAupDocument, type AupDocumentWithSignatureCount,
+  type AupSignature, type InsertAupSignature, type AupSignatureWithDetails,
+  type InsurancePlan, type InsertInsurancePlan, type InsurancePlanWithStudent
 } from "@shared/schema";
 import { inArray } from "drizzle-orm";
 import { eq, desc, and, or, count, sql, gte, lte, lt, gt, sum } from "drizzle-orm";
@@ -244,6 +249,33 @@ export interface IStorage extends IAuthStorage {
   getCalendarUploads(academicYear?: number): Promise<CalendarUpload[]>;
   createCalendarUpload(upload: InsertCalendarUpload): Promise<CalendarUpload>;
   getCalendarUpload(id: number): Promise<CalendarUpload | undefined>;
+
+  // Devices
+  getDevices(site?: string): Promise<DeviceWithAssignee[]>;
+  getDevice(id: number): Promise<Device | undefined>;
+  getDevicesByUser(userId: string): Promise<Device[]>;
+  getDevicesByStudent(studentId: number): Promise<Device[]>;
+  createDevice(device: InsertDevice): Promise<Device>;
+  updateDevice(id: number, updates: Partial<Device>): Promise<Device>;
+
+  // AUP Documents
+  getAupDocuments(academicYear?: number, aupType?: string): Promise<AupDocumentWithSignatureCount[]>;
+  getAupDocument(id: number): Promise<AupDocument | undefined>;
+  createAupDocument(doc: InsertAupDocument): Promise<AupDocument>;
+  deleteAupDocument(id: number): Promise<void>;
+
+  // AUP Signatures
+  getAupSignaturesByUser(userId: string): Promise<AupSignatureWithDetails[]>;
+  getAupSignaturesByStudent(studentId: number): Promise<AupSignatureWithDetails[]>;
+  getAupSignaturesByDocument(documentId: number): Promise<AupSignatureWithDetails[]>;
+  createAupSignature(sig: InsertAupSignature): Promise<AupSignature>;
+  getAupSignatureStatus(userId?: string, studentId?: number, academicYear?: number): Promise<AupSignature | undefined>;
+
+  // Insurance Plans
+  getInsurancePlans(academicYear?: number): Promise<InsurancePlanWithStudent[]>;
+  getInsurancePlansByStudent(studentId: number): Promise<InsurancePlan[]>;
+  createInsurancePlan(plan: InsertInsurancePlan): Promise<InsurancePlan>;
+  updateInsurancePlan(id: number, updates: Partial<InsurancePlan>): Promise<InsurancePlan>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1831,7 +1863,7 @@ export class DatabaseStorage implements IStorage {
 
   async seedDefaultPermissions(): Promise<void> {
     const existing = await db.select().from(rolePermissions);
-    if (existing.length > 0) return;
+    const existingFeatures = new Set(existing.map(e => e.feature));
     
     const defaults = [
       { feature: "Submit ODR Referrals", roles: { teacher: true, site_leader: true, district_admin: true, student: false, site_clerical: false, site_security: false, site_sel: false } },
@@ -1858,9 +1890,16 @@ export class DatabaseStorage implements IStorage {
       { feature: "No-Contact Safety", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: false, site_security: true, site_sel: false } },
       { feature: "Academic Calendar", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: false } },
       { feature: "Tasks", roles: { teacher: true, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: true } },
+      { feature: "View Assigned Devices", roles: { teacher: true, site_leader: true, district_admin: true, student: true, site_clerical: true, site_security: false, site_sel: false } },
+      { feature: "View AUP Status", roles: { teacher: true, site_leader: true, district_admin: true, student: true, site_clerical: true, site_security: false, site_sel: false } },
+      { feature: "Manage AUP", roles: { teacher: false, site_leader: true, district_admin: true, student: false, site_clerical: true, site_security: false, site_sel: false } },
     ];
     
-    const values = defaults.flatMap(d => 
+    const newDefaults = defaults.filter(d => !existingFeatures.has(d.feature));
+    
+    if (newDefaults.length === 0) return;
+    
+    const values = newDefaults.flatMap(d => 
       Object.entries(d.roles).map(([role, allowed]) => ({
         feature: d.feature,
         role,
@@ -1868,7 +1907,9 @@ export class DatabaseStorage implements IStorage {
       }))
     );
     
-    await db.insert(rolePermissions).values(values);
+    if (values.length > 0) {
+      await db.insert(rolePermissions).values(values);
+    }
   }
 
   // Task Due Date Changes
@@ -1912,6 +1953,168 @@ export class DatabaseStorage implements IStorage {
   async getCalendarUpload(id: number): Promise<CalendarUpload | undefined> {
     const [upload] = await db.select().from(calendarUploads).where(eq(calendarUploads.id, id));
     return upload;
+  }
+
+  // Devices
+  async getDevices(site?: string): Promise<DeviceWithAssignee[]> {
+    const allDevices = site 
+      ? await db.select().from(devices).where(eq(devices.site, site)).orderBy(desc(devices.createdAt))
+      : await db.select().from(devices).orderBy(desc(devices.createdAt));
+    
+    const result: DeviceWithAssignee[] = [];
+    for (const device of allDevices) {
+      let assignedUser = null;
+      let assignedStudent = null;
+      if (device.assignedToUserId) {
+        const user = await this.getUser(device.assignedToUserId);
+        if (user) assignedUser = { firstName: user.firstName, lastName: user.lastName };
+      }
+      if (device.assignedToStudentId) {
+        assignedStudent = await this.getStudent(device.assignedToStudentId) || null;
+      }
+      result.push({ ...device, assignedUser, assignedStudent });
+    }
+    return result;
+  }
+
+  async getDevice(id: number): Promise<Device | undefined> {
+    const [device] = await db.select().from(devices).where(eq(devices.id, id));
+    return device;
+  }
+
+  async getDevicesByUser(userId: string): Promise<Device[]> {
+    return await db.select().from(devices).where(eq(devices.assignedToUserId, userId));
+  }
+
+  async getDevicesByStudent(studentId: number): Promise<Device[]> {
+    return await db.select().from(devices).where(eq(devices.assignedToStudentId, studentId));
+  }
+
+  async createDevice(device: InsertDevice): Promise<Device> {
+    const [created] = await db.insert(devices).values(device).returning();
+    return created;
+  }
+
+  async updateDevice(id: number, updates: Partial<Device>): Promise<Device> {
+    const [updated] = await db.update(devices).set(updates).where(eq(devices.id, id)).returning();
+    return updated;
+  }
+
+  // AUP Documents
+  async getAupDocuments(academicYear?: number, aupType?: string): Promise<AupDocumentWithSignatureCount[]> {
+    let docs: AupDocument[];
+    if (academicYear && aupType) {
+      docs = await db.select().from(aupDocuments)
+        .where(and(eq(aupDocuments.academicYear, academicYear), eq(aupDocuments.aupType, aupType as any)))
+        .orderBy(desc(aupDocuments.createdAt));
+    } else if (academicYear) {
+      docs = await db.select().from(aupDocuments)
+        .where(eq(aupDocuments.academicYear, academicYear))
+        .orderBy(desc(aupDocuments.createdAt));
+    } else {
+      docs = await db.select().from(aupDocuments).orderBy(desc(aupDocuments.createdAt));
+    }
+    
+    const result: AupDocumentWithSignatureCount[] = [];
+    for (const doc of docs) {
+      const sigs = await db.select().from(aupSignatures).where(eq(aupSignatures.aupDocumentId, doc.id));
+      result.push({ ...doc, signatureCount: sigs.length });
+    }
+    return result;
+  }
+
+  async getAupDocument(id: number): Promise<AupDocument | undefined> {
+    const [doc] = await db.select().from(aupDocuments).where(eq(aupDocuments.id, id));
+    return doc;
+  }
+
+  async createAupDocument(doc: InsertAupDocument): Promise<AupDocument> {
+    const [created] = await db.insert(aupDocuments).values(doc).returning();
+    return created;
+  }
+
+  async deleteAupDocument(id: number): Promise<void> {
+    await db.delete(aupDocuments).where(eq(aupDocuments.id, id));
+  }
+
+  // AUP Signatures
+  async getAupSignaturesByUser(userId: string): Promise<AupSignatureWithDetails[]> {
+    const sigs = await db.select().from(aupSignatures).where(eq(aupSignatures.userId, userId)).orderBy(desc(aupSignatures.signedAt));
+    return this.enrichAupSignatures(sigs);
+  }
+
+  async getAupSignaturesByStudent(studentId: number): Promise<AupSignatureWithDetails[]> {
+    const sigs = await db.select().from(aupSignatures).where(eq(aupSignatures.studentId, studentId)).orderBy(desc(aupSignatures.signedAt));
+    return this.enrichAupSignatures(sigs);
+  }
+
+  async getAupSignaturesByDocument(documentId: number): Promise<AupSignatureWithDetails[]> {
+    const sigs = await db.select().from(aupSignatures).where(eq(aupSignatures.aupDocumentId, documentId)).orderBy(desc(aupSignatures.signedAt));
+    return this.enrichAupSignatures(sigs);
+  }
+
+  private async enrichAupSignatures(sigs: AupSignature[]): Promise<AupSignatureWithDetails[]> {
+    const result: AupSignatureWithDetails[] = [];
+    for (const sig of sigs) {
+      const [doc] = await db.select().from(aupDocuments).where(eq(aupDocuments.id, sig.aupDocumentId));
+      let signer = null;
+      if (sig.userId) {
+        const user = await this.getUser(sig.userId);
+        if (user) signer = { firstName: user.firstName, lastName: user.lastName };
+      } else if (sig.studentId) {
+        const student = await this.getStudent(sig.studentId);
+        if (student) signer = { firstName: student.firstName, lastName: student.lastName };
+      }
+      result.push({ ...sig, document: doc || null, signer });
+    }
+    return result;
+  }
+
+  async createAupSignature(sig: InsertAupSignature): Promise<AupSignature> {
+    const [created] = await db.insert(aupSignatures).values(sig).returning();
+    return created;
+  }
+
+  async getAupSignatureStatus(userId?: string, studentId?: number, academicYear?: number): Promise<AupSignature | undefined> {
+    if (userId && academicYear) {
+      const [sig] = await db.select().from(aupSignatures)
+        .where(and(eq(aupSignatures.userId, userId), eq(aupSignatures.academicYear, academicYear)));
+      return sig;
+    }
+    if (studentId && academicYear) {
+      const [sig] = await db.select().from(aupSignatures)
+        .where(and(eq(aupSignatures.studentId, studentId), eq(aupSignatures.academicYear, academicYear)));
+      return sig;
+    }
+    return undefined;
+  }
+
+  // Insurance Plans
+  async getInsurancePlans(academicYear?: number): Promise<InsurancePlanWithStudent[]> {
+    const plans = academicYear 
+      ? await db.select().from(insurancePlans).where(eq(insurancePlans.academicYear, academicYear)).orderBy(desc(insurancePlans.createdAt))
+      : await db.select().from(insurancePlans).orderBy(desc(insurancePlans.createdAt));
+    
+    const result: InsurancePlanWithStudent[] = [];
+    for (const plan of plans) {
+      const student = await this.getStudent(plan.studentId);
+      if (student) result.push({ ...plan, student });
+    }
+    return result;
+  }
+
+  async getInsurancePlansByStudent(studentId: number): Promise<InsurancePlan[]> {
+    return await db.select().from(insurancePlans).where(eq(insurancePlans.studentId, studentId)).orderBy(desc(insurancePlans.createdAt));
+  }
+
+  async createInsurancePlan(plan: InsertInsurancePlan): Promise<InsurancePlan> {
+    const [created] = await db.insert(insurancePlans).values(plan).returning();
+    return created;
+  }
+
+  async updateInsurancePlan(id: number, updates: Partial<InsurancePlan>): Promise<InsurancePlan> {
+    const [updated] = await db.update(insurancePlans).set(updates).where(eq(insurancePlans.id, id)).returning();
+    return updated;
   }
 }
 
