@@ -30,6 +30,16 @@ import NoContact from "@/pages/NoContact";
 import SchoolCalendar from "@/pages/SchoolCalendar";
 import Tasks from "@/pages/Tasks";
 import SettingsPage from "@/pages/Settings";
+import ItTickets from "@/pages/ItTickets";
+import ItAssets from "@/pages/ItAssets";
+import ItSitesRooms from "@/pages/ItSitesRooms";
+import ItFines from "@/pages/ItFines";
+import ItDeviceAssignments from "@/pages/ItDeviceAssignments";
+import ItTimeMileage from "@/pages/ItTimeMileage";
+import ItAuditSessions from "@/pages/ItAuditSessions";
+import ItCompliance from "@/pages/ItCompliance";
+import ItClassroomLoaners from "@/pages/ItClassroomLoaners";
+import ItCalendarReservations from "@/pages/ItCalendarReservations";
 import NotFound from "@/pages/NotFound";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -119,6 +129,38 @@ function Router() {
       </Route>
       <Route path="/settings/:tab?">
         <ProtectedRoute component={SettingsPage} />
+      </Route>
+
+      {/* IT Operations Routes */}
+      <Route path="/it/tickets">
+        <ProtectedRoute component={ItTickets} />
+      </Route>
+      <Route path="/it/assets">
+        <ProtectedRoute component={ItAssets} />
+      </Route>
+      <Route path="/it/sites-rooms">
+        <ProtectedRoute component={ItSitesRooms} />
+      </Route>
+      <Route path="/it/fines">
+        <ProtectedRoute component={ItFines} />
+      </Route>
+      <Route path="/it/devices">
+        <ProtectedRoute component={ItDeviceAssignments} />
+      </Route>
+      <Route path="/it/time-mileage">
+        <ProtectedRoute component={ItTimeMileage} />
+      </Route>
+      <Route path="/it/audits">
+        <ProtectedRoute component={ItAuditSessions} />
+      </Route>
+      <Route path="/it/compliance">
+        <ProtectedRoute component={ItCompliance} />
+      </Route>
+      <Route path="/it/loaners">
+        <ProtectedRoute component={ItClassroomLoaners} />
+      </Route>
+      <Route path="/it/calendar">
+        <ProtectedRoute component={ItCalendarReservations} />
       </Route>
 
       {/* Fallback */}

@@ -26,6 +26,15 @@ import {
   ListTodo,
   Sun,
   Moon,
+  Ticket,
+  Monitor,
+  Building2,
+  DollarSign,
+  Laptop,
+  Clock,
+  Scan,
+  Shield,
+  Calendar,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -149,6 +158,22 @@ export function Layout({ children }: { children: ReactNode }) {
 
           {!isSecurity && <NavItem href="/calendar" icon={CalendarDays} label="Academic Calendar" />}
           <NavItem href="/tasks" icon={ListTodo} label="Tasks" />
+        </>
+      )}
+
+      {isAdmin && (
+        <>
+          <NavLabel label="IT Operations" />
+          <NavItem href="/it/tickets" icon={Ticket} label="Help Desk" />
+          <NavItem href="/it/assets" icon={Monitor} label="Assets" />
+          <NavItem href="/it/sites-rooms" icon={Building2} label="Sites & Rooms" />
+          <NavItem href="/it/fines" icon={DollarSign} label="Fines" />
+          <NavItem href="/it/devices" icon={Laptop} label="Device Assignments" />
+          <NavItem href="/it/time-mileage" icon={Clock} label="Time & Mileage" />
+          <NavItem href="/it/audits" icon={Scan} label="Asset Audits" />
+          <NavItem href="/it/compliance" icon={Shield} label="Compliance" />
+          <NavItem href="/it/loaners" icon={Laptop} label="Classroom Loaners" />
+          <NavItem href="/it/calendar" icon={Calendar} label="IT Calendar" />
         </>
       )}
 

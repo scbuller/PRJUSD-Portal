@@ -27,6 +27,18 @@ PRJUSD Portal is a PBIS-aligned school safety and incident management platform d
 - **Universal Task System**: Cross-module task management integrated into Dashboard and Tasks module. Task types: SEL follow-up, CICO check-in, PBIS points, SEL link share, custom. Features: overdue prioritization, site-based manager view, automatic recurring task generation on school days, pluggable email reminder service (console logging by default), legacy SEL task bridging
 - **Permission Matrix** (`/settings`): Editable permission matrix for District Admins with toggle switches. 24 default features across 7 roles. Stored in `role_permissions` table with feature+role+allowed columns. Changes cascade immediately.
 
+### IT Operations Hub Features
+- **IT Help Desk** (`/it/tickets`): Full ticketing system with create/list/detail views, status workflow (new/open/in_progress/pending_approval/on_hold/resolved/closed/cancelled), priority levels, category filtering, timeline with comments, SLA configuration
+- **Asset Management** (`/it/assets`): Comprehensive asset tracking with asset tags, serial numbers, types (chromebook/laptop/desktop/iPad/projector/printer/network/peripheral), status tracking, manufacturer/model, purchase cost, warranty dates, timeline events, custom fields
+- **Sites & Rooms** (`/it/sites-rooms`): District site management with site types (elementary/middle/high/continuation/district_office), room inventory with room types, projector/smartboard/bookable flags, capacity tracking
+- **Fines Management** (`/it/fines`): Device damage/loss/late-return/theft fine tracking with payment recording, outstanding/collected totals, status workflow (pending/partial/paid/waived/sent_to_collections)
+- **Device Assignments** (`/it/devices`): Device checkout/return tracking, batch session operations (checkout/check-in/audit/transfer), assignment status and condition tracking
+- **Time & Mileage** (`/it/time-mileage`): Staff time entry logging with work types (repair/setup/maintenance/training/meeting/travel), mileage tracking between sites with approval workflow
+- **Asset Audits** (`/it/audits`): Inventory audit sessions with barcode scanning, matched/missing/unexpected result categorization, real-time scan recording
+- **Compliance Reviews** (`/it/compliance`): CIPA/E-Rate/FERPA/COPPA compliance tracking with review types, due dates, status workflow, findings documentation
+- **Classroom Loaners** (`/it/loaners`): Temporary device loan management with checkout/return workflow, overdue tracking, reason documentation
+- **IT Calendar & Room Reservations** (`/it/calendar`): IT event scheduling (meetings/maintenance/deployments/training) and room reservation system with attendee counts
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
@@ -60,7 +72,7 @@ Preferred communication style: Simple, everyday language.
 - **Database**: PostgreSQL via `node-postgres` (pg) driver
 - **ORM**: Drizzle ORM with PostgreSQL dialect
 - **Schema Management**: `drizzle-kit push` for schema migrations (no migration files needed for dev)
-- **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title/site), `students`, `incidents`, `interventions`, `aeries_config`, `positive_behaviors`, `cico_plans`, `cico_daily_reports`, `hall_passes`, `no_contact_pairs`, `no_contact_alerts`, `rewards_catalog`, `rewards_redemptions`, `sel_checkins`, `sel_follow_up_tasks`, `attendance_records`, `announcements`, `events`, `event_checkins`, `school_calendar`, `tasks`, `email_reminder_log`, `role_permissions`, `task_due_date_changes`, `calendar_uploads`, `devices`, `aup_documents`, `aup_signatures`, `insurance_plans`
+- **Key Tables**: `users`, `sessions` (auth), `profiles` (role/title/site), `students`, `incidents`, `interventions`, `aeries_config`, `positive_behaviors`, `cico_plans`, `cico_daily_reports`, `hall_passes`, `no_contact_pairs`, `no_contact_alerts`, `rewards_catalog`, `rewards_redemptions`, `sel_checkins`, `sel_follow_up_tasks`, `attendance_records`, `announcements`, `events`, `event_checkins`, `school_calendar`, `tasks`, `email_reminder_log`, `role_permissions`, `task_due_date_changes`, `calendar_uploads`, `devices`, `aup_documents`, `aup_signatures`, `insurance_plans`, `custom_roles`, `it_sites`, `it_rooms`, `it_users`, `assets`, `asset_custom_field_definitions`, `asset_custom_field_values`, `asset_timeline_events`, `asset_files`, `asset_links`, `asset_schedules`, `asset_tag_history`, `asset_room_history`, `duplicate_asset_tag_log`, `it_tickets`, `ticket_approvals`, `ticket_followers`, `ticket_timeline`, `ticket_emails`, `parts_labor`, `sla_configs`, `fines`, `fine_payments`, `fine_adjustments`, `time_entries`, `mileage_entries`, `audit_sessions`, `audit_scans`, `audit_logs`, `sync_configs`, `insurance_policies`, `aup_templates`, `it_aup_signatures`, `device_assignments`, `batch_sessions`, `classroom_loaners`, `zoom_meetings`, `zoom_chat_messages`, `zoom_phone_logs`, `it_calendar_events`, `room_reservations`, `compliance_reviews`, `funding_restrictions`
 - **Enums**: PostgreSQL enums for `user_role`, `incident_type`, `intervention_type`, `incident_location`, `incident_motivation`, `admin_action`, `time_of_day`, `pass_status`, `pass_destination`, `mood_scale`, `attendance_status`, `announcement_priority`, `event_type`, `consequence_status`, `pbis_expectation`, `cico_status`, `sel_task_status`, `calendar_day_type`, `task_type`, `task_status`, `device_status`
 
 ### Background Services
