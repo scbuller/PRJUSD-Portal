@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/use-profile";
 import { useTheme } from "@/components/ThemeProvider";
-import logoFull from "@assets/PRJUSD_Window_Color_Tagline_1770432785873.png";
+import logoFull from "@assets/prjusd_logo_trimmed.png";
 import {
   LayoutDashboard,
   FileText,

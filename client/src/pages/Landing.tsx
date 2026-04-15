@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ShieldCheck, BarChart3, Users } from "lucide-react";
 import { motion } from "framer-motion";
 import heroStudentsImg from "@assets/hero-students.png";
-import logoFull from "@assets/PRJUSD_Window_Color_Tagline_1770432785873.png";
+import logoFull from "@assets/prjusd_logo_trimmed.png";
 
 export default function Landing() {
   const { user, isAuthenticated, isLoading } = useAuth();

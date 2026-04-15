@@ -24,7 +24,7 @@ import {
   Globe,
   MessageSquare,
 } from "lucide-react";
-import logoFull from "@assets/PRJUSD_Window_Color_Tagline_1770432785873.png";
+import logoFull from "@assets/prjusd_logo_trimmed.png";
 
 type Language = {
   code: string;
