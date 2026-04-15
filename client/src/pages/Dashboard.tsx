@@ -32,21 +32,12 @@ import {
   Gift,
   Megaphone,
   CalendarDays,
-  Shield,
-  Ticket,
-  HardDrive,
-  Building2,
-  DollarSign,
-  Laptop,
-  Timer,
-  Search,
-  ShieldCheck,
-  BookOpen,
   Settings,
   PlusCircle,
   BarChart3,
   UserCheck,
   Smile,
+  Shield,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -237,16 +228,6 @@ export default function Dashboard() {
     enabled: isStaff,
   });
 
-  const { data: itTickets } = useQuery<any[]>({
-    queryKey: ['/api/it/tickets'],
-    enabled: isAdmin,
-  });
-
-  const { data: itAssets } = useQuery<any[]>({
-    queryKey: ['/api/it/assets'],
-    enabled: isAdmin,
-  });
-
   if (loadingProfile) return <DashboardSkeleton />;
 
   const openTasks = myTasks?.filter((t: any) => t.status === 'open' || t.status === 'in_progress') || [];
@@ -261,9 +242,6 @@ export default function Dashboard() {
   const recentSelCount = selCheckins?.length || 0;
   const activeAnnouncements = announcements?.filter((a: any) => !a.expiresAt || new Date(a.expiresAt) > new Date())?.length || 0;
   const upcomingEvents = events?.filter((e: any) => new Date(e.eventDate) >= new Date())?.length || 0;
-  const openItTickets = itTickets?.filter((t: any) => t.status !== 'resolved' && t.status !== 'closed' && t.status !== 'cancelled')?.length || 0;
-  const totalAssets = itAssets?.length || 0;
-
   const quickActions: QuickAction[] = [];
 
   if (isTeacher || isManager || isSel) {
@@ -326,19 +304,6 @@ export default function Dashboard() {
       { href: "/sel-checkins", icon: Heart, label: "SEL Trends", description: "Your wellness", color: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400" },
     );
   }
-
-  const itQuickActions: QuickAction[] = isAdmin ? [
-    { href: "/it/tickets", icon: Ticket, label: "Help Desk", description: "IT support tickets", color: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400" },
-    { href: "/it/assets", icon: HardDrive, label: "Assets", description: "Asset inventory", color: "bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-400" },
-    { href: "/it/sites-rooms", icon: Building2, label: "Sites & Rooms", description: "Facility management", color: "bg-stone-100 text-stone-700 dark:bg-stone-900/40 dark:text-stone-400" },
-    { href: "/it/fines", icon: DollarSign, label: "Fines", description: "Fine management", color: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400" },
-    { href: "/it/devices", icon: Laptop, label: "Device Assignments", description: "Device checkout", color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400" },
-    { href: "/it/time-mileage", icon: Timer, label: "Time & Mileage", description: "Staff time tracking", color: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400" },
-    { href: "/it/audits", icon: Search, label: "Audits", description: "Asset audit sessions", color: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400" },
-    { href: "/it/compliance", icon: ShieldCheck, label: "Compliance", description: "Compliance reviews", color: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400" },
-    { href: "/it/loaners", icon: BookOpen, label: "Loaners", description: "Classroom loaners", color: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-400" },
-    { href: "/it/calendar", icon: Calendar, label: "IT Calendar", description: "Events & reservations", color: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-400" },
-  ] : [];
 
   if (isAdmin || isClerical) {
     quickActions.push(
@@ -417,12 +382,6 @@ export default function Dashboard() {
                   <ModuleSummaryCard title="SEL Check-Ins" icon={Smile} value={recentSelCount} label="total" href="/sel-checkins" color="bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400" />
                 )}
               </div>
-              {isAdmin && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mt-4">
-                  <ModuleSummaryCard title="IT Tickets" icon={Ticket} value={openItTickets} label="open" href="/it/tickets" color="bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400" />
-                  <ModuleSummaryCard title="IT Assets" icon={HardDrive} value={totalAssets} label="tracked" href="/it/assets" color="bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-400" />
-                </div>
-              )}
             </div>
           </motion.div>
         )}
@@ -515,10 +474,6 @@ export default function Dashboard() {
           <Skeleton className="h-48 w-full rounded-xl" />
         )}
 
-        {role && role !== 'student' && (
-          <MyDocumentsDevicesCard />
-        )}
-
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -533,23 +488,6 @@ export default function Dashboard() {
             </div>
           </div>
         </motion.div>
-
-        {isAdmin && itQuickActions.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-          >
-            <div className="space-y-3">
-              <h2 className="text-xl font-bold font-display" data-testid="text-it-ops-title">IT Operations</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                {itQuickActions.map((action) => (
-                  <QuickActionCard key={action.href} action={action} />
-                ))}
-              </div>
-            </div>
-          </motion.div>
-        )}
 
         {isDistrict && (
           <motion.div 
@@ -618,14 +556,6 @@ export default function Dashboard() {
                     <p className="text-xs text-muted-foreground">You have {overdueTasks.length} overdue task{overdueTasks.length !== 1 ? 's' : ''} that need attention.</p>
                   </div>
                 )}
-                {isAdmin && openItTickets > 0 && (
-                  <Link href="/it/tickets">
-                    <div className="bg-blue-50 border border-blue-100 dark:bg-blue-900/20 dark:border-blue-800/30 rounded-lg p-4 cursor-pointer hover-elevate" data-testid="notification-it-tickets">
-                      <p className="text-sm font-medium text-blue-700 dark:text-blue-400 mb-1">Open IT Tickets</p>
-                      <p className="text-xs text-muted-foreground">{openItTickets} ticket{openItTickets !== 1 ? 's' : ''} awaiting resolution.</p>
-                    </div>
-                  </Link>
-                )}
                 {isStaff && activeHallPasses > 0 && (
                   <Link href="/hall-passes">
                     <div className="bg-primary/5 border border-primary/10 rounded-lg p-4 cursor-pointer hover-elevate" data-testid="notification-hall-passes">
@@ -658,81 +588,6 @@ export default function Dashboard() {
         onOpenChange={(open) => { if (!open) setSelectedTask(null); }}
       />
     </Layout>
-  );
-}
-
-function MyDocumentsDevicesCard() {
-  const now = new Date();
-  const currentAcademicYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
-
-  const { data: mySignatures = [], isLoading: loadingSigs } = useQuery<any[]>({
-    queryKey: ['/api/aup-signatures/my'],
-  });
-
-  const { data: myDevices = [], isLoading: loadingDevices } = useQuery<any[]>({
-    queryKey: ['/api/devices/my'],
-  });
-
-  const currentYearSig = mySignatures.find((s: any) => s.document?.academicYear === currentAcademicYear && s.signedAt);
-  const hasSigned = !!currentYearSig;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.25 }}
-    >
-      <Card className="p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <FileCheck className="h-5 w-5 text-primary" />
-          <h3 className="font-display font-bold text-lg" data-testid="text-my-docs-title">My Documents & Devices</h3>
-        </div>
-
-        <div className="space-y-4">
-          <div className="flex items-center justify-between p-3 border rounded-md" data-testid="my-aup-status">
-            <div className="flex items-center gap-2">
-              {hasSigned ? (
-                <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />
-              ) : (
-                <XCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
-              )}
-              <div>
-                <p className="text-sm font-medium">AUP Status ({currentAcademicYear}-{currentAcademicYear + 1})</p>
-                <p className="text-xs text-muted-foreground">
-                  {hasSigned
-                    ? `Signed on ${new Date(currentYearSig.signedAt).toLocaleDateString()}`
-                    : 'Not yet signed for this academic year'}
-                </p>
-              </div>
-            </div>
-            <Badge variant={hasSigned ? 'default' : 'destructive'} data-testid="badge-my-aup">
-              {hasSigned ? 'Signed' : 'Not Signed'}
-            </Badge>
-          </div>
-
-          {loadingDevices ? (
-            <Skeleton className="h-12 w-full" />
-          ) : myDevices.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-2">No devices assigned to you</p>
-          ) : (
-            <div className="space-y-2">
-              {myDevices.map((device: any) => (
-                <div key={device.id} className="flex items-center justify-between p-2 border rounded-md" data-testid={`my-device-${device.id}`}>
-                  <div className="flex items-center gap-2">
-                    <Monitor className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm font-medium">{device.deviceName}</p>
-                      <p className="text-xs text-muted-foreground">{device.serialNumber || 'No serial'}</p>
-                    </div>
-                  </div>
-                  <Badge variant="outline">{device.deviceType}</Badge>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </Card>
-    </motion.div>
   );
 }
 

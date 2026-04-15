@@ -28,17 +28,6 @@ type CalendarDay = {
   description?: string;
 };
 
-type ItCalendarEvent = {
-  id: number;
-  title: string;
-  description: string | null;
-  calendarType: string | null;
-  startTime: string;
-  endTime: string | null;
-  allDay: boolean | null;
-  location: string | null;
-};
-
 const DAY_TYPE_COLORS: Record<string, string> = {
   school_day: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
   pd_day: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
@@ -78,11 +67,7 @@ export default function MyCalendar() {
     },
   });
 
-  const { data: itEvents = [], isLoading: itLoading } = useQuery<ItCalendarEvent[]>({
-    queryKey: ["/api/it/calendar-events"],
-  });
-
-  const isLoading = schoolLoading || itLoading;
+  const isLoading = schoolLoading;
 
   const monthStart = startOfMonth(currentDate);
   const monthEnd = endOfMonth(currentDate);
@@ -93,18 +78,6 @@ export default function MyCalendar() {
   const schoolDayMap = new Map<string, CalendarDay>();
   schoolDays.forEach((day) => {
     schoolDayMap.set(day.calendarDate, day);
-  });
-
-  const itEventsForMonth = itEvents.filter((ev) => {
-    const evDate = new Date(ev.startTime);
-    return evDate.getMonth() + 1 === month && evDate.getFullYear() === year;
-  });
-
-  const itEventsByDate = new Map<string, ItCalendarEvent[]>();
-  itEventsForMonth.forEach((ev) => {
-    const dateKey = format(new Date(ev.startTime), "yyyy-MM-dd");
-    if (!itEventsByDate.has(dateKey)) itEventsByDate.set(dateKey, []);
-    itEventsByDate.get(dateKey)!.push(ev);
   });
 
   const goToPrevMonth = () => setCurrentDate(subMonths(currentDate, 1));
@@ -120,12 +93,6 @@ export default function MyCalendar() {
         type: "school" as const,
         dayType: d.dayType,
       })),
-    ...itEventsForMonth.map((ev) => ({
-      date: format(new Date(ev.startTime), "yyyy-MM-dd"),
-      title: ev.title,
-      type: "it" as const,
-      dayType: null as string | null,
-    })),
   ].sort((a, b) => a.date.localeCompare(b.date));
 
   return (
@@ -133,7 +100,7 @@ export default function MyCalendar() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold" data-testid="text-page-title">My Calendar</h1>
-          <p className="text-muted-foreground" data-testid="text-page-description">School and IT calendar events</p>
+          <p className="text-muted-foreground" data-testid="text-page-description">School calendar events</p>
         </div>
 
         <Card data-testid="card-calendar">
@@ -168,7 +135,6 @@ export default function MyCalendar() {
                 {calendarDays.map((day) => {
                   const dateKey = format(day, "yyyy-MM-dd");
                   const schoolDay = schoolDayMap.get(dateKey);
-                  const dayItEvents = itEventsByDate.get(dateKey) || [];
                   const inMonth = isSameMonth(day, currentDate);
                   const today = isToday(day);
 
@@ -192,19 +158,6 @@ export default function MyCalendar() {
                             <div className={`h-1.5 w-1.5 rounded-full shrink-0 ${DAY_TYPE_DOTS[schoolDay.dayType] || DAY_TYPE_DOTS.other}`} />
                             <span className="text-[10px] truncate">{schoolDay.description || formatDayType(schoolDay.dayType)}</span>
                           </div>
-                        )}
-                        {dayItEvents.slice(0, 2).map((ev) => (
-                          <div
-                            key={ev.id}
-                            className="flex items-center gap-1 rounded px-1 py-0.5 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
-                            data-testid={`event-it-${ev.id}`}
-                          >
-                            <div className="h-1.5 w-1.5 rounded-full shrink-0 bg-blue-500" />
-                            <span className="text-[10px] truncate">{ev.title}</span>
-                          </div>
-                        ))}
-                        {dayItEvents.length > 2 && (
-                          <span className="text-[10px] text-muted-foreground px-1">+{dayItEvents.length - 2} more</span>
                         )}
                       </div>
                     </div>

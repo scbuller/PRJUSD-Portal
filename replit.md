@@ -1,7 +1,7 @@
 # PRJUSD Portal
 
 ## Overview
-PRJUSD Portal is a PBIS-aligned school safety and incident management platform for K-12 education. It enables staff to manage Office Discipline Referrals (ODRs), track interventions, access ODR analytics and equity reports, and integrate with Aeries SIS. Key features include digital hall passes, no-contact student safety enforcement, a PBIS rewards store, SEL check-ins, attendance tracking, announcements, event management, positive behavior recognition, CICO tracking, at-risk alerts, an academic calendar, and a universal task management system. The platform also includes a comprehensive IT Operations Hub for help desk ticketing, asset management, site/room inventory, fines, device assignments, time/mileage tracking, asset audits, compliance reviews, and classroom loaners. It supports role-based access control with seven distinct user roles and a configurable permission matrix.
+PRJUSD Portal is a PBIS-aligned school safety and incident management platform for K-12 education. It enables staff to manage Office Discipline Referrals (ODRs), track interventions, access ODR analytics and equity reports, and integrate with Aeries SIS. Key features include digital hall passes, no-contact student safety enforcement, a PBIS rewards store, SEL check-ins, attendance tracking, announcements, event management, positive behavior recognition, CICO tracking, at-risk alerts, an academic calendar, AUP document management, and a universal task management system. IT Operations modules (help desk, asset management, device tracking, etc.) have been removed and moved to a separate project. The platform supports role-based access control with seven distinct user roles and a configurable permission matrix.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
@@ -21,7 +21,7 @@ A `shared/` directory contains common definitions:
 - `shared/models/auth.ts`: Defines `users` and `sessions` tables for Replit Auth.
 
 ### Data Storage
-The application uses PostgreSQL with Drizzle ORM for data persistence. Schema management is handled by `drizzle-kit`. Key tables store information related to users, profiles, students, incidents, interventions, hall passes, SEL check-ins, attendance, announcements, calendar events, tasks, and all modules within the IT Operations Hub. Denormalized columns have been removed to ensure data integrity, relying on JOIN queries for data retrieval. PostgreSQL enums are used extensively for standardized data types.
+The application uses PostgreSQL with Drizzle ORM for data persistence. Schema management is handled by `drizzle-kit`. Key tables store information related to users, profiles, students, incidents, interventions, hall passes, SEL check-ins, attendance, announcements, calendar events, tasks, and AUP documents. IT Operations tables have been removed. Denormalized columns have been removed to ensure data integrity, relying on JOIN queries for data retrieval. PostgreSQL enums are used extensively for standardized data types.
 
 ### Background Services
 - **Task Generator**: Automatically creates daily recurring tasks based on the academic calendar.
