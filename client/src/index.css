@@ -8,8 +8,7 @@
   --font-display: 'Barlow', sans-serif;
   --font-body: 'Didact Gothic', sans-serif;
 
-  /* PRJUSD Brand Palette - Navy Blue & Cardinal Red */
-  --background: 210 33% 97%;
+  --background: 0 0% 100%;
   --foreground: 215 45% 14%;
 
   --card: 0 0% 100%;
@@ -18,7 +17,7 @@
   --popover: 0 0% 100%;
   --popover-foreground: 215 45% 14%;
 
-  --primary: 213 52% 24%;
+  --primary: 348 79% 34%;
   --primary-foreground: 0 0% 100%;
 
   --secondary: 210 30% 95%;
@@ -27,7 +26,7 @@
   --muted: 210 30% 95%;
   --muted-foreground: 215 14% 46%;
 
-  --accent: 354 72% 44%;
+  --accent: 348 79% 34%;
   --accent-foreground: 0 0% 100%;
 
   --destructive: 0 84% 60%;
@@ -35,9 +34,18 @@
 
   --border: 214 28% 89%;
   --input: 214 28% 89%;
-  --ring: 213 52% 24%;
+  --ring: 348 79% 34%;
 
   --radius: 0.375rem;
+
+  --sidebar: 348 79% 34%;
+  --sidebar-foreground: 0 0% 100%;
+  --sidebar-border: 348 79% 28%;
+  --sidebar-ring: 0 0% 100%;
+  --sidebar-primary: 0 0% 100%;
+  --sidebar-primary-foreground: 348 79% 34%;
+  --sidebar-accent: 348 70% 28%;
+  --sidebar-accent-foreground: 0 0% 100%;
 }
 
 .dark {
@@ -50,8 +58,8 @@
   --popover: 215 45% 10%;
   --popover-foreground: 210 30% 95%;
 
-  --primary: 210 30% 95%;
-  --primary-foreground: 213 52% 24%;
+  --primary: 348 79% 44%;
+  --primary-foreground: 0 0% 100%;
 
   --secondary: 215 30% 22%;
   --secondary-foreground: 210 30% 95%;
@@ -59,7 +67,7 @@
   --muted: 215 30% 22%;
   --muted-foreground: 215 18% 62%;
 
-  --accent: 354 60% 38%;
+  --accent: 348 60% 38%;
   --accent-foreground: 210 30% 95%;
 
   --destructive: 0 62% 30%;
@@ -67,7 +75,16 @@
 
   --border: 215 30% 22%;
   --input: 215 30% 22%;
-  --ring: 213 26% 80%;
+  --ring: 348 60% 50%;
+
+  --sidebar: 348 79% 24%;
+  --sidebar-foreground: 0 0% 100%;
+  --sidebar-border: 348 79% 18%;
+  --sidebar-ring: 0 0% 100%;
+  --sidebar-primary: 0 0% 100%;
+  --sidebar-primary-foreground: 348 79% 34%;
+  --sidebar-accent: 348 70% 20%;
+  --sidebar-accent-foreground: 0 0% 100%;
 }
 
 @layer base {
@@ -87,7 +104,6 @@
     text-wrap: balance;
   }
   
-  /* Custom Scrollbar */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -99,12 +115,10 @@
     @apply bg-muted-foreground/20 rounded-full hover:bg-muted-foreground/30 transition-colors;
   }
 
-  /* Glassmorphism */
   .glass {
     @apply bg-white/70 backdrop-blur-md border border-white/20 shadow-sm;
   }
   
-  /* Premium Card Hover */
   .hover-card-effect {
     @apply transition-all duration-300 hover:shadow-lg hover:-translate-y-1 hover:border-accent/30;
   }

@@ -22,14 +22,14 @@ export default function Landing() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       {/* Navigation */}
-      <nav className="border-b border-border/50 backdrop-blur-md sticky top-0 z-50 bg-background/80">
+      <nav className="border-b border-primary/80 sticky top-0 z-50 bg-primary">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src={logoFull} alt="Paso Robles Joint Unified School District" className="h-12 object-contain" data-testid="img-nav-logo" />
-            <span className="font-display font-bold text-xl tracking-tight">Portal</span>
+            <img src={logoFull} alt="Paso Robles Joint Unified School District" className="h-12 object-contain brightness-0 invert" data-testid="img-nav-logo" />
+            <span className="font-display font-bold text-xl tracking-tight text-primary-foreground">Portal</span>
           </div>
           <a href="/api/login">
-            <Button size="lg" className="font-semibold shadow-lg shadow-primary/20" data-testid="button-sign-in">
+            <Button size="lg" className="font-semibold bg-white text-primary hover:bg-white/90 shadow-lg" data-testid="button-sign-in">
               Sign In
             </Button>
           </a>
